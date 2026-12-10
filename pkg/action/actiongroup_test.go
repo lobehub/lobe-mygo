@@ -41,6 +41,9 @@ func TestActionIconGroupItemsAndMenu(t *testing.T) {
 	}
 	tt.ClickAt(more.Bounds.X+12, more.Bounds.Y+12)
 	tt.Advance(time.Second)
+	if menu, ok := tt.AccessByRole(ui.RoleMenu, ""); !ok || menu.Name != "More" {
+		t.Fatalf("More menu = %+v (ok=%v), want Name More", menu, ok)
+	}
 	tt.Click("Export")
 	tt.Advance(time.Second)
 	if len(got) != 2 || got[0] != "edit" || got[1] != "export" {

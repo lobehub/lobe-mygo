@@ -1,12 +1,13 @@
 package action
 
 import (
-	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
+	"github.com/lobehub/lobe-mygo/pkg/overlay"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 type buttonHarness struct {
@@ -134,5 +135,21 @@ func TestPrimaryButtonDrawsAConfigsBrand(t *testing.T) {
 		if got := testkit.Ink(tt, 320, b, want.Primary); !testkit.Near(got, want.PrimaryForeground) {
 			t.Errorf("dark=%v label = %+v, want PrimaryForeground %+v", isDark, got, want.PrimaryForeground)
 		}
+	}
+}
+
+func TestStyleButtonNamesDropdownMenu(t *testing.T) {
+	open := true
+	tt := ui.NewTester(testkit.Centered(func(c *ui.Context) {
+		overlay.DropdownMenu(c, &open, overlay.DropdownMenuProps{
+			Items: []overlay.MenuItem{{Key: "rename", Label: "Rename"}},
+		}, func(t ui.Element) {
+			StyleButton(c, t, "Actions", ButtonProps{})
+		})
+	}), 400, 300)
+	tt.Advance(time.Second)
+	menu, ok := tt.AccessByRole(ui.RoleMenu, "")
+	if !ok || menu.Name != "Actions" {
+		t.Fatalf("RoleMenu = %+v (ok=%v), want Name Actions", menu, ok)
 	}
 }

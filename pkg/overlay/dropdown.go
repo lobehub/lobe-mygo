@@ -32,6 +32,10 @@ type MenuItem struct {
 type DropdownMenuProps struct {
 	// Items are the menu's rows, in order.
 	Items []MenuItem
+	// Label names the menu for assistive technology. When empty in DropdownMenu, the menu falls
+	// back to the trigger's Label (such as from action.StyleButton, action.StyleActionIcon or
+	// t.Label).
+	Label string
 }
 
 var menuItemTransition = ui.ElementTransition{Duration: 150 * time.Millisecond, Ease: motion.EaseOut, Colors: true}
@@ -46,6 +50,11 @@ func DropdownMenu(c *ui.Context, open *bool, p DropdownMenuProps, trigger func(t
 	trigger(m.Trigger)
 	chosen := ""
 	m.Popup(func(panel ui.Element) {
+		if p.Label != "" {
+			panel.Label(p.Label)
+		} else {
+			panel.LabelledBy(m.Trigger)
+		}
 		panel.Margin(6, 0, 0, 0).Padding(4).Radius(tk.BorderRadius).MinWidth(220).
 			Background(tk.BgElevated).Transition(motion.Popup()).AttachedOrigin()
 		tk.Elevate(panel, theme.BoxShadowSecondary)
@@ -102,6 +111,9 @@ func ContextMenu(c *ui.Context, target ui.Element, p DropdownMenuProps) string {
 	m := ui.ContextMenuBase(c, target, open)
 	chosen := ""
 	m.Popup(func(panel ui.Element) {
+		if p.Label != "" {
+			panel.Label(p.Label)
+		}
 		panel.Padding(4).Radius(tk.BorderRadius).MinWidth(220).
 			Background(tk.BgElevated).Transition(motion.Popup()).AttachedOrigin()
 		tk.Elevate(panel, theme.BoxShadowSecondary)
