@@ -119,3 +119,47 @@ func TestDropdownMenuItemLook(t *testing.T) {
 		t.Errorf("Delete is %v DIPs below Share, want a row plus the 9 DIP divider", gap)
 	}
 }
+
+func TestDropdownMenuAccessibleName(t *testing.T) {
+	t.Run("explicit_label_wins", func(t *testing.T) {
+		open := true
+		tt := ui.NewTester(testkit.Centered(func(c *ui.Context) {
+			DropdownMenu(c, &open, DropdownMenuProps{Label: "File actions", Items: menuItems}, func(t ui.Element) {
+				t.Label("Actions").Padding(6, 12).Children(func() { ui.Text(c, "Actions") })
+			})
+		}), 400, 400)
+		tt.Advance(time.Second)
+		menu, ok := tt.AccessByRole(ui.RoleMenu, "")
+		if !ok || menu.Name != "File actions" {
+			t.Fatalf("RoleMenu = %+v (ok=%v), want Name File actions", menu, ok)
+		}
+	})
+
+	t.Run("falls_back_to_trigger_label_and_toggles", func(t *testing.T) {
+		open := false
+		tt := ui.NewTester(testkit.Centered(func(c *ui.Context) {
+			DropdownMenu(c, &open, DropdownMenuProps{Items: menuItems}, func(t ui.Element) {
+				t.Label("Actions").Padding(6, 12).Children(func() { ui.Text(c, "Actions") })
+			})
+		}), 400, 400)
+		btn, ok := tt.AccessByRole(ui.RoleMenuButton, "Actions")
+		if !ok {
+			t.Fatal("no menu button named Actions")
+		}
+		tt.ClickAt(btn.Bounds.X+btn.Bounds.W/2, btn.Bounds.Y+btn.Bounds.H/2)
+		tt.Advance(time.Second)
+		if !open {
+			t.Fatal("clicking the trigger did not open the menu")
+		}
+		menu, ok := tt.AccessByRole(ui.RoleMenu, "")
+		if !ok || menu.Name != "Actions" {
+			t.Fatalf("RoleMenu = %+v (ok=%v), want Name Actions", menu, ok)
+		}
+		// Clicking the trigger again closes the menu cleanly.
+		tt.ClickAt(btn.Bounds.X+btn.Bounds.W/2, btn.Bounds.Y+btn.Bounds.H/2)
+		tt.Advance(time.Second)
+		if open {
+			t.Fatal("clicking the trigger again did not close the menu")
+		}
+	})
+}

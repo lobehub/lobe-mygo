@@ -39,3 +39,48 @@ func TestContextMenuOpensOnRightClick(t *testing.T) {
 		t.Errorf("chosen %q, texts %q", chosen, tt.Texts())
 	}
 }
+
+func TestContextMenuAccessibleName(t *testing.T) {
+	t.Run("explicit_label", func(t *testing.T) {
+		tt := ui.NewTester(func(c *ui.Context) {
+			theme.Apply(c)
+			ui.Column(c).Padding(20).Children(func() {
+				target := ui.Box(c).Size(200, 100).Label("file")
+				ContextMenu(c, target, DropdownMenuProps{
+					Label: "File actions",
+					Items: []MenuItem{{Key: "rename", Label: "Rename"}},
+				})
+			})
+		}, 400, 300)
+		tt.RightClickAt(120, 70)
+		tt.Advance(time.Second)
+		tt.Frame()
+		menu, ok := tt.AccessByRole(ui.RoleMenu, "")
+		if !ok || menu.Name != "File actions" {
+			t.Fatalf("RoleMenu = %+v (ok=%v), want Name File actions", menu, ok)
+		}
+	})
+
+	t.Run("empty_label_leaves_target_role_unchanged", func(t *testing.T) {
+		tt := ui.NewTester(func(c *ui.Context) {
+			theme.Apply(c)
+			ui.Column(c).Padding(20).Children(func() {
+				target := ui.Box(c).Size(200, 100).Focusable().Label("file")
+				ContextMenu(c, target, DropdownMenuProps{
+					Items: []MenuItem{{Key: "rename", Label: "Rename"}},
+				})
+			})
+		}, 400, 300)
+		tt.RightClickAt(120, 70)
+		tt.Advance(time.Second)
+		tt.Frame()
+		menu, ok := tt.AccessByRole(ui.RoleMenu, "")
+		if !ok || menu.Name != "" {
+			t.Fatalf("RoleMenu = %+v (ok=%v), want empty Name", menu, ok)
+		}
+		target, ok := tt.Access("file")
+		if !ok || target.Role != ui.RoleGroup {
+			t.Fatalf("target = %+v (ok=%v), want RoleGroup", target, ok)
+		}
+	})
+}

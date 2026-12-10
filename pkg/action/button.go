@@ -60,7 +60,7 @@ func StyleButton(c *ui.Context, b ui.Element, label string, p ButtonProps) ui.El
 	}
 
 	if label != "" {
-		b.Children(func() { ui.Text(c, label).SingleLine() })
+		b.Label(label).Children(func() { ui.Text(c, label).SingleLine() })
 	}
 	return b
 }
