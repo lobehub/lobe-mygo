@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import variants from './variants.go?raw';
 
-`action.Segmented` chooses an index into its options. The indicator is a shared element that slides from the old choice to the new one over 240 ms.
+`action.Segmented` uses a `*ui.Signal[int]` for the index into its options. The indicator is a shared element that slides from the old choice to the new one over 240 ms.
 
 ## Basic Usage
 

@@ -7,16 +7,17 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var red = ui.RGB(230, 30, 30)
+var red = s.RGB(230, 30, 30)
 
 func solid(w, h int) *ui.Bitmap { return solidOf(w, h, red) }
 
-func solidOf(w, h int, c ui.Color) *ui.Bitmap {
+func solidOf(w, h int, c s.Color) *ui.Bitmap {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
@@ -29,24 +30,25 @@ func solidOf(w, h int, c ui.Color) *ui.Bitmap {
 const winW, winH = 800, 600
 
 func imageTester(src ui.ImageSource, p ImageProps) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(40).Children(func() {
-			Image(c, src, p).Label("thumb")
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(40)).Children(func() {
+			Image(src, p).Label("thumb")
 		})
 	}, winW, winH)
 }
 
 func previewBox(t *testing.T, tt *ui.Tester) (ui.Rect, bool) {
 	t.Helper()
-	info, ok := tt.Access("Image preview")
-	return info.Bounds, ok
+	// The zoomed image can extend outside the window. Accessibility bounds
+	// describe only its visible part.
+	return tt.Find("Image preview")
 }
 
 func openPreview(t *testing.T, tt *ui.Tester) {
 	t.Helper()
 	thumb, _ := tt.Find("thumb")
-	tt.ClickAt(thumb.X+thumb.W/2, thumb.Y+thumb.H/2)
+	tt.ClickAt(ui.Point{X: thumb.X + thumb.W/2, Y: thumb.Y + thumb.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
 }
@@ -71,7 +73,7 @@ func TestImageThumbnail(t *testing.T) {
 	}
 	failed := imageTester(nil, ImageProps{Width: 120, Height: 80, Failed: true})
 	box, _ = failed.Find("thumb")
-	if got := testkit.PixelAt(failed, winW, box.X+6, box.Y+6); !testkit.Near(got, ui.RGB(0xEC, 0xEC, 0xEC)) {
+	if got := testkit.PixelAt(failed, winW, box.X+6, box.Y+6); !testkit.Near(got, s.RGB(0xEC, 0xEC, 0xEC)) {
 		t.Errorf("failed %+v, want the light fallback fill", got)
 	}
 }
@@ -79,7 +81,7 @@ func TestImageThumbnail(t *testing.T) {
 func TestImagePreviewOpensFromTheThumbnail(t *testing.T) {
 	tt := imageTester(solid(400, 200), ImageProps{Width: 120, Height: 80})
 	thumb, _ := tt.Find("thumb")
-	tt.ClickAt(thumb.X+60, thumb.Y+40)
+	tt.ClickAt(ui.Point{X: thumb.X + 60, Y: thumb.Y + 40})
 	tt.Advance(60 * time.Millisecond)
 	tt.Frame()
 	mid, ok := previewBox(t, tt)
@@ -106,6 +108,39 @@ func TestImagePreviewOpensFromTheThumbnail(t *testing.T) {
 	}
 }
 
+func TestImagePreviewToolbarGlass(t *testing.T) {
+	const half = 200
+	picture := image.NewRGBA(image.Rect(0, 0, half*2, 1200))
+	left, right := color.RGBA{B: 255, A: 255}, color.RGBA{R: 255, A: 255}
+	for y := range picture.Bounds().Dy() {
+		for x := range half {
+			picture.SetRGBA(x, y, left)
+			picture.SetRGBA(x+half, y, right)
+		}
+	}
+	tt := imageTester(ui.NewBitmap(picture), ImageProps{Size: 80})
+	openPreview(t, tt)
+	zoom, ok := tt.AccessByRole(ui.RoleButton, "Zoom in")
+	if !ok {
+		t.Fatal("missing viewer toolbar")
+	}
+	tint := theme.Light().BgLayout
+	y := zoom.Bounds.Y - 1
+	a, b := testkit.PixelAt(tt, winW, 398, y), testkit.PixelAt(tt, winW, 401, y)
+	if a.R <= testkit.Over(s.RGB(0, 0, 255), tint.Alpha(0.6)).R+5 || b.B <= testkit.Over(s.RGB(255, 0, 0), tint.Alpha(0.6)).B+5 {
+		t.Errorf("toolbar pixels %+v and %+v, want blur across the image's edge", a, b)
+	}
+	if want := testkit.Over(s.RGB(128, 0, 128), tint.Alpha(0.6)); !testkit.Near(a.Mix(b, 0.5), want) {
+		t.Errorf("toolbar pixels %+v and %+v, want a 60%% tint over the image (average %+v)", a, b, want)
+	}
+	tt.SetPreferences(ui.Preferences{ReduceTransparency: true})
+	for _, x := range []float32{398, 401} {
+		if got := testkit.PixelAt(tt, winW, x, y); !testkit.Near(got, tint) {
+			t.Errorf("toolbar at x=%g is %+v, want opaque %+v", x, got, tint)
+		}
+	}
+}
+
 func TestImagePreviewFitsLargeImagesInsideTheMargin(t *testing.T) {
 	tt := imageTester(solid(1600, 800), ImageProps{Width: 120, Height: 80})
 	openPreview(t, tt)
@@ -121,7 +156,7 @@ func TestImagePreviewFitsLargeImagesInsideTheMargin(t *testing.T) {
 func TestImagePreviewZooms(t *testing.T) {
 	tt := imageTester(solid(400, 200), ImageProps{Width: 120, Height: 80})
 	openPreview(t, tt)
-	tt.Pinch(350, 250, 3)
+	tt.Pinch(ui.Point{X: 350, Y: 250}, 3)
 	tt.Frame()
 	z, _ := previewBox(t, tt)
 	if abs(z.W-1200) > 1 || abs(z.X-(-100)) > 1 || abs(z.Y) > 1 {
@@ -131,10 +166,10 @@ func TestImagePreviewZooms(t *testing.T) {
 		t.Errorf("texts %q, want 300%%", tt.Texts())
 	}
 	drag := func(dx float32) {
-		tt.Press(400, 300)
-		tt.Move(400+dx/2, 300)
-		tt.Move(400+dx, 300)
-		tt.Release(400+dx, 300)
+		tt.Press(ui.Point{X: 400, Y: 300}, 0)
+		tt.MoveTo(ui.Point{X: 400 + dx/2, Y: 300})
+		tt.MoveTo(ui.Point{X: 400 + dx, Y: 300})
+		tt.Release(ui.Point{X: 400 + dx, Y: 300})
 		tt.Frame()
 	}
 	drag(80)
@@ -165,18 +200,18 @@ func TestImagePreviewZooms(t *testing.T) {
 func TestImagePreviewWheelAndDoubleClick(t *testing.T) {
 	tt := imageTester(solid(400, 200), ImageProps{Width: 120, Height: 80})
 	openPreview(t, tt)
-	tt.Scroll(400, 300, 0, -347)
+	tt.Scroll(ui.Point{X: 400, Y: 300}, 0, -347)
 	tt.Frame()
 	if !tt.HasText("200%") {
 		t.Errorf("scrolled up 347: %q, want exp(347×0.002) ≈ 2×", tt.Texts())
 	}
-	tt.Scroll(400, 300, 0, 2000)
+	tt.Scroll(ui.Point{X: 400, Y: 300}, 0, 2000)
 	tt.Frame()
 	if !tt.HasText("100%") {
 		t.Errorf("scrolled far down: %q, want the zoom floor at 100%%", tt.Texts())
 	}
-	tt.ClickAt(400, 300)
-	tt.ClickAt(400, 300)
+	tt.ClickAt(ui.Point{X: 400, Y: 300})
+	tt.ClickAt(ui.Point{X: 400, Y: 300})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if _, ok := previewBox(t, tt); !ok || !tt.HasText("200%") {
@@ -194,14 +229,14 @@ func TestImagePreviewCloses(t *testing.T) {
 		t.Error("Escape left the preview open")
 	}
 	openPreview(t, tt)
-	tt.ClickAt(30, 30)
+	tt.ClickAt(ui.Point{X: 30, Y: 30})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if _, ok := previewBox(t, tt); ok {
 		t.Error("clicking the backdrop left the preview open")
 	}
 	openPreview(t, tt)
-	tt.ClickAt(400, 300)
+	tt.ClickAt(ui.Point{X: 400, Y: 300})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if _, ok := previewBox(t, tt); ok {
@@ -224,7 +259,7 @@ func clickTitle(t *testing.T, tt *ui.Tester, title string) {
 		}
 		t.Fatalf("no %q button among %s", title, strings.Join(names, ", "))
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
 }
 

@@ -1,6 +1,9 @@
 package theme
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 // Elevation is one of Lobe UI's shadows: BoxShadow for dialogs, BoxShadowSecondary for popovers
 // and menus, BoxShadowTertiary for tooltips.
@@ -28,15 +31,18 @@ var shadowLayers = map[Elevation][]shadowLayer{
 
 // Elevate gives e the shadow of level and Lobe UI's one-pixel ring around it.
 func (t *Tokens) Elevate(e ui.Element, level Elevation) ui.Element {
-	for _, l := range shadowLayers[level] {
+	layers := shadowLayers[level]
+	shadows := make([]s.BoxShadow, 0, len(layers)+1)
+	for _, l := range layers {
 		a := l.light
 		if t.Dark {
 			a = l.dark
 		}
-		e.Shadow(0, l.y, l.blur, l.spread, ui.RGBA(0, 0, 0, a))
+		shadows = append(shadows, s.BoxShadow{Y: l.y, Blur: l.blur, Spread: l.spread, Color: s.RGBA(0, 0, 0, a)})
 	}
+	ring := s.RGBA(0, 0, 0, 0.05)
 	if t.Dark {
-		return e.Shadow(0, 0, 0, 1, ui.RGBA(255, 255, 255, 0.18))
+		ring = s.RGBA(255, 255, 255, 0.18)
 	}
-	return e.Shadow(0, 0, 0, 1, ui.RGBA(0, 0, 0, 0.05))
+	return e.Style(s.Shadow(append(shadows, s.BoxShadow{Spread: 1, Color: ring})))
 }

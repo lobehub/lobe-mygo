@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import placement from './placement.go?raw';
 
-`feedback.Drawer` slides its panel in on `motion.Drawer` while a `*bool` is true, and keeps the focus inside it. The close button, Escape and a click on the backdrop close it; it slides back out before it goes.
+`feedback.Drawer` slides its panel in on `motion.Drawer` while its `*ui.Signal[bool]` is true, and keeps focus inside it. The close button, Escape, and a click on the backdrop close it with a slide-out animation.
 
 ## Basic Usage
 

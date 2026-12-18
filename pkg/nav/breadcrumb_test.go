@@ -3,16 +3,17 @@ package nav
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 func TestBreadcrumb(t *testing.T) {
 	var went []string
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Children(func() {
-			Breadcrumb(c, BreadcrumbProps{Items: []BreadcrumbItem{
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20)).Children(func() {
+			Breadcrumb(BreadcrumbProps{Items: []BreadcrumbItem{
 				{Title: "Home", OnClick: func() { went = append(went, "home") }},
 				{Title: "Agents", OnClick: func() { went = append(went, "agents") }},
 				{Title: "Translator", OnClick: func() { went = append(went, "translator") }},
@@ -39,10 +40,10 @@ func TestBreadcrumb(t *testing.T) {
 }
 
 func TestBreadcrumbTextSeparator(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Children(func() {
-			Breadcrumb(c, BreadcrumbProps{Separator: "/", Items: []BreadcrumbItem{{Title: "Docs"}, {Title: "Guides"}}})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20)).Children(func() {
+			Breadcrumb(BreadcrumbProps{Separator: "/", Items: []BreadcrumbItem{{Title: "Docs"}, {Title: "Guides"}}})
 		})
 	}, 400, 80)
 	docs, _ := tt.Find("Docs")

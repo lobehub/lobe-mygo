@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -17,15 +18,12 @@ var menuItems = []MenuItem{
 	{Key: "delete", Label: "Delete", Danger: true},
 }
 
-func menuTester(open *bool, chosen *[]string) *ui.Tester {
-	return ui.NewTester(testkit.Centered(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			key := DropdownMenu(c, open, DropdownMenuProps{Items: menuItems}, func(t ui.Element) {
-				t.Padding(6, 12).Children(func() { ui.Text(c, "Actions") })
+func menuTester(open *ui.Signal[bool], chosen *[]string) *ui.Tester {
+	return ui.NewTester(testkit.Centered(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			DropdownMenu(open, DropdownMenuProps{Items: menuItems, OnChoose: func(k string) { *chosen = append(*chosen, k) }}, func(t ui.Element) {
+				t.Style(style.Padding(6, 12)).Children(func() { ui.Text("Actions") })
 			})
-			if key != "" {
-				*chosen = append(*chosen, key)
-			}
 		})
 	}), 400, 400)
 }
@@ -39,17 +37,17 @@ func clickText(t *testing.T, tt *ui.Tester, s string) {
 }
 
 func TestDropdownMenuOpensBelowTriggerAndReturnsTheChoice(t *testing.T) {
-	open := false
+	open := ui.NewSignal(false)
 	var chosen []string
-	tt := menuTester(&open, &chosen)
+	tt := menuTester(open, &chosen)
 	if tt.HasText("Rename") {
 		t.Fatal("items show while closed")
 	}
 	trigger, _ := tt.Find("Actions")
-	tt.Press(trigger.X+trigger.W/2, trigger.Y+trigger.H/2)
-	tt.Release(trigger.X+trigger.W/2, trigger.Y+trigger.H/2)
+	tt.Press(ui.Point{X: trigger.X + trigger.W/2, Y: trigger.Y + trigger.H/2}, 0)
+	tt.Release(ui.Point{X: trigger.X + trigger.W/2, Y: trigger.Y + trigger.H/2})
 	tt.Advance(time.Second)
-	if !open {
+	if !open.Peek() {
 		t.Fatal("pressing the trigger did not open the menu")
 	}
 	first, ok := tt.Find("Rename")
@@ -77,15 +75,15 @@ func TestDropdownMenuOpensBelowTriggerAndReturnsTheChoice(t *testing.T) {
 	if len(chosen) != 1 || chosen[0] != "duplicate" {
 		t.Errorf("chosen = %v, want [duplicate]", chosen)
 	}
-	if open {
+	if open.Peek() {
 		t.Error("choosing an item did not close the menu")
 	}
 }
 
 func TestDropdownMenuIgnoresDisabledItems(t *testing.T) {
-	open := true
+	open := ui.NewSignal(true)
 	var chosen []string
-	tt := menuTester(&open, &chosen)
+	tt := menuTester(open, &chosen)
 	tt.Advance(time.Second)
 	clickText(t, tt, "Share")
 	if len(chosen) != 0 {
@@ -95,16 +93,16 @@ func TestDropdownMenuIgnoresDisabledItems(t *testing.T) {
 
 func TestDropdownMenuItemLook(t *testing.T) {
 	tk := theme.Light()
-	open := true
+	open := ui.NewSignal(true)
 	var chosen []string
-	tt := menuTester(&open, &chosen)
+	tt := menuTester(open, &chosen)
 	tt.Advance(time.Second)
 	rename, _ := tt.Find("Rename")
 	duplicate, _ := tt.Find("Duplicate")
 	if rowPitch := duplicate.Y - rename.Y; rowPitch != 32 {
 		t.Errorf("rows are %v DIPs apart, want 32", rowPitch)
 	}
-	tt.Move(duplicate.X+duplicate.W/2, duplicate.Y+duplicate.H/2)
+	tt.MoveTo(ui.Point{X: duplicate.X + duplicate.W/2, Y: duplicate.Y + duplicate.H/2})
 	tt.Advance(time.Second)
 	hovered := testkit.PixelAt(tt, 400, duplicate.X-6, duplicate.Y+duplicate.H/2)
 	if want := testkit.Over(tk.BgElevated, tk.FillTertiary); !testkit.Near(hovered, want) {
@@ -117,5 +115,19 @@ func TestDropdownMenuItemLook(t *testing.T) {
 	del, _ := tt.Find("Delete")
 	if gap := del.Y - share.Y; gap != 32+9 {
 		t.Errorf("Delete is %v DIPs below Share, want a row plus the 9 DIP divider", gap)
+	}
+}
+
+func TestDropdownFollowsExternalOpenState(t *testing.T) {
+	open := ui.NewSignal(false)
+	var chosen []string
+	tt := menuTester(open, &chosen)
+	for _, shown := range []bool{true, false} {
+		open.Set(shown)
+		tt.Advance(time.Second)
+		ok := tt.HasText(menuItems[0].Label)
+		if ok != shown {
+			t.Fatalf("setting open to %v left menu item visible=%v", shown, ok)
+		}
 	}
 }

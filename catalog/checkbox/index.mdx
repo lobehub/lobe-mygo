@@ -11,7 +11,7 @@ import basic from './basic.go?raw';
 import group from './group.go?raw';
 import shapes from './shapes.go?raw';
 
-`choice.Checkbox` toggles a `*bool`; a click on its label toggles it too, and `Changed()` reports it.
+`choice.Checkbox` toggles the value of a shared `*ui.Signal[bool]` when the box or its label is clicked. Use `OnChange` for user changes.
 
 ## Basic Usage
 

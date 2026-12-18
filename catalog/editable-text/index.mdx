@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`field.EditableText` shows its value with an edit button. While editing it holds a draft: Enter or the save button writes it, Escape drops it, and the reset button brings back the value.
+`field.EditableText` uses a `*ui.Signal[string]` for the saved value and a `*ui.Signal[bool]` for whether it is editing. It keeps a draft while editing. Enter or Save writes the draft, Escape drops it, and Reset brings back the saved value.
 
 ## Basic Usage
 

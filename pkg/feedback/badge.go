@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
@@ -30,7 +31,7 @@ type BadgeProps struct {
 	// Small makes the count 14 DIPs tall instead of 18.
 	Small bool
 	// Color fills the count or the dot: the error color when unset.
-	Color ui.Color
+	Color style.Color
 	// Status colors the status dot shown when the badge has no content; Processing pulses.
 	Status BadgeStatus
 	// Text shows beside the status dot.
@@ -41,12 +42,12 @@ var badgePulse = 1200 * time.Millisecond
 
 // Badge shows a count or a dot on the top right corner of what content builds, or, without
 // content, a status dot beside p.Text.
-func Badge(c *ui.Context, p BadgeProps, content func()) ui.Element {
-	tk := theme.TokensOf(c)
+func Badge(p BadgeProps, content func()) ui.Element {
+	tk := theme.TokensOf()
 	if content == nil {
-		return badgeStatus(c, tk, p)
+		return badgeStatus(tk, p)
 	}
-	root := ui.Box(c).AlignSelf(ui.Start).Shrink(0)
+	root := ui.Box().Style(style.AlignSelf(style.Start), style.NoShrink(true))
 	root.Children(func() {
 		content()
 		max := p.OverflowCount
@@ -57,12 +58,12 @@ func Badge(c *ui.Context, p BadgeProps, content func()) ui.Element {
 			return
 		}
 		bg := p.Color
-		if bg == (ui.Color{}) {
+		if bg == (style.Color{}) {
 			bg = tk.Error
 		}
-		pill := ui.Row(c).Absolute().Top(0).Right(0).TranslatePercent(50, -50).Background(bg).Center().IgnoreInput(true)
+		pill := ui.Row().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Background(bg), style.Align(style.Center), style.Justify(style.Center)).Style(style.TranslatePercent(50, -50)).IgnoreInput(true)
 		if p.Dot {
-			pill.Size(8, 8).Radius(4)
+			pill.Style(style.Width(8), style.Height(8)).Style(style.Radius(4))
 			return
 		}
 		h := float32(18)
@@ -73,33 +74,32 @@ func Badge(c *ui.Context, p BadgeProps, content func()) ui.Element {
 		if p.Count > max {
 			text = strconv.Itoa(max) + "+"
 		}
-		pill.Height(h).MinWidth(h).PaddingX(5).Radius(h/2).Shadow(0, 0, 0, 1.5, tk.BgContainer).
-			TextColor(ui.RGB(255, 255, 255)).FontSize(11).FontWeight(500).Font("monospace").FontFeatures("tnum")
-		pill.Children(func() { ui.Text(c, text).SingleLine().LineHeight(1) })
+		pill.Style(style.Height(h)).Style(style.MinWidth(h)).Style(style.Padding(0, 5)).Style(style.Radius(h / 2)).Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1.5, Color: tk.BgContainer})).
+			Style(style.TextColor(style.RGB(255, 255, 255))).Style(style.FontSize(11)).Style(style.FontWeight(500)).Style(style.Font("monospace")).Style(style.FontFeatures("tnum"))
+		pill.Children(func() { ui.Text(text).Style(style.SingleLine(true), style.LineHeight(1)) })
 	})
 	return root
 }
 
-func badgeStatus(c *ui.Context, tk *theme.Tokens, p BadgeProps) ui.Element {
+func badgeStatus(tk *theme.Tokens, p BadgeProps) ui.Element {
 	color := p.Color
-	if color == (ui.Color{}) {
-		color = map[BadgeStatus]ui.Color{
+	if color == (style.Color{}) {
+		color = map[BadgeStatus]style.Color{
 			BadgeDefault: tk.TextQuaternary, BadgeSuccess: tk.Success, BadgeProcessing: tk.Info,
 			BadgeError: tk.Error, BadgeWarning: tk.Warning,
 		}[p.Status]
 	}
-	root := ui.Row(c).Gap(8).AlignItems(ui.Center).AlignSelf(ui.Start)
+	root := ui.Row().Style(style.Gap(8), style.Align(style.Center), style.AlignSelf(style.Start))
 	root.Children(func() {
-		dot := ui.Box(c).Size(6, 6).Radius(3).Background(color).Shrink(0)
+		dot := ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(color), style.NoShrink(true))
 		if p.Status == BadgeProcessing {
-			t := dot.Loop("pulse", badgePulse, ui.EaseOut)
+			phase := ui.Loop(badgePulse, ui.EaseOut)
 			dot.Children(func() {
-				s := 1 + 1.4*t
-				ui.Box(c).Absolute().Left(-1).Top(-1).Size(8, 8).Radius(4).Border(1, color).Scale(s, s).Opacity(1 - t)
+				ui.Box().Style(style.Position(style.Absolute), style.Left(-1), style.Top(-1), style.Width(8), style.Height(8), style.Radius(4), style.BorderWidth(1), style.BorderColor(color), style.Opacity(func() float32 { return 1 - phase.Get() }), style.Scale(func() float32 { return 1 + 1.4*phase.Get() }))
 			})
 		}
 		if p.Text != "" {
-			ui.Text(c, p.Text).TextColor(tk.Text)
+			ui.Text(p.Text).Style(style.TextColor(tk.Text))
 		}
 	})
 	return root

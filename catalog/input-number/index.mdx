@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`field.InputNumber` edits a float. Typed text takes effect on Enter or when the field loses the focus, clamped to `Min` and `Max`; the arrows at the end, Up and Down step it.
+`field.InputNumber` edits a `*ui.Signal[float64]`. Typed text takes effect on Enter or when the field loses focus, clamped to `Min` and `Max`. The arrow buttons and the Up and Down keys step the value.
 
 ## Basic Usage
 

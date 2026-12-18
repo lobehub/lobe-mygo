@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import triggers from './triggers.go?raw';
 
-`choice.ColorPicker` opens its panel below the trigger. The value changes as the controls move; the top half of the compare tile shows the color the picker opened with, and clicking it brings that color back. `Alpha` adds an opacity slider and a percent field.
+`choice.ColorPicker` opens its panel below the trigger. Its controls write to a shared `*ui.Signal[style.Color]`. The top half of the compare tile shows the color the picker opened with, and clicking it restores that color. `Alpha` adds an opacity slider and a percent field.
 
 ## Basic Usage
 

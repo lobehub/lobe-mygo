@@ -1,6 +1,7 @@
 package choice
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
@@ -25,10 +26,10 @@ type ImageSelectProps[T comparable] struct {
 	Height float32
 }
 
-// ImageSelect chooses one of p.Options into *value from a row of pictures with labels, as a theme
+// ImageSelect chooses one of p.Options into the bound value from a row of pictures with labels, as a theme
 // or layout picker; the chosen picture shows a ring and the arrows move among them.
-func ImageSelect[T comparable](c *ui.Context, value *T, p ImageSelectProps[T]) ui.Element {
-	tk := theme.TokensOf(c)
+func ImageSelect[T comparable](value *ui.Signal[T], p ImageSelectProps[T]) ui.Element {
+	tk := theme.TokensOf()
 	w, h := p.Width, p.Height
 	if w <= 0 {
 		w = 144
@@ -36,43 +37,51 @@ func ImageSelect[T comparable](c *ui.Context, value *T, p ImageSelectProps[T]) u
 	if h <= 0 {
 		h = 86
 	}
-	return ui.RadioGroup(c, func() {
+	return ui.RadioGroup(func() {
 		for i, it := range p.Options {
-			b := ui.RadioBase(c.Key(i), value, it.Value).Label(it.Label).Column().AlignItems(ui.Center).Gap(4).
-				Cursor(ui.CursorPointer).Unselectable()
-			chosen := *value == it.Value
-			hovered := b.Hovered()
-			fg, bg := tk.TextDescription, tk.FillTertiary
-			if chosen {
-				fg, bg = tk.Text, tk.FillSecondary
-			}
-			if hovered {
-				bg = tk.FillSecondary
-				if chosen {
-					bg = tk.Fill
+			b := ui.RadioBase(value, it.Value).Key(i).Label(it.Label).Style(s.Direction(s.Vertical), s.Align(s.Center),
+				s.Gap(4), s.Cursor(s.CursorPointer), checkboxTransition).Unselectable()
+			active := func() bool { return value.Get() == it.Value }
+			hovered := ui.NewSignal(false)
+			b.OnHover(hovered.Set).Style(s.TextColor(func() s.Color {
+				if active() {
+					return tk.Text
 				}
-			}
-			b.TextColor(fg).Transition(checkboxTransition)
+				return tk.TextDescription
+			}))
 			b.Children(func() {
-				frame := ui.Box(c).Size(w, h).Radius(tk.BorderRadius).Background(bg).Clip().Transition(checkboxTransition)
-				switch {
-				case hovered:
-					frame.Shadow(0, 0, 0, 2, tk.Text)
-				case chosen:
-					frame.Shadow(0, 0, 0, 2, tk.TextTertiary)
-				}
+				frame := ui.Box().Style(s.Width(w), s.Height(h), s.Radius(tk.BorderRadius),
+					s.Background(func() s.Color {
+						switch {
+						case active() && hovered.Get():
+							return tk.Fill
+						case active() || hovered.Get():
+							return tk.FillSecondary
+						default:
+							return tk.FillTertiary
+						}
+					}), s.Shadow(func() s.BoxShadow {
+						switch {
+						case hovered.Get():
+							return s.BoxShadow{Spread: 2, Color: tk.Text}
+						case active():
+							return s.BoxShadow{Spread: 2, Color: tk.TextTertiary}
+						default:
+							return s.BoxShadow{}
+						}
+					}), s.Overflow(s.Clip), checkboxTransition)
 				frame.Children(func() {
 					if it.Image != nil {
-						ui.Image(c, it.Image).Fit(ui.Cover).Fill()
+						ui.Image(func() ui.ImageSource { return it.Image }).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
 					}
 				})
-				ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
 					if it.Icon != nil {
-						ui.Icon(c, it.Icon()).FontSize(14)
+						ui.Icon(it.Icon()).Style(s.FontSize(14))
 					}
-					ui.Text(c, it.Label).FontSize(14).SingleLine()
+					ui.Text(it.Label).Style(s.FontSize(14), s.SingleLine(true))
 				})
 			})
 		}
-	}).Row().Wrap().Gap(16)
+	}).Style(s.Direction(s.Horizontal), s.Wrap(true), s.Gap(16))
 }

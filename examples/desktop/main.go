@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/examples/desktop/locales"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
@@ -14,20 +15,25 @@ var state = newApp()
 
 var setAppLocale = func(tag string) { mygo.App.SetLocale(tag) }
 
-func root(c *ui.Context) {
-	theme.Apply(c)
-	tk := theme.TokensOf(c)
-	page := ui.Column(c).Fill()
-	if !c.Vibrancy() {
-		page.Background(tk.BgLayout)
-	}
+func root() {
+	c := ui.Current()
+	theme.Apply()
+	tk := theme.TokensOf()
+	page := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Dynamic(func() s.Attr {
+		if c.Vibrancy().Get() {
+			return s.Background(s.Transparent)
+		}
+		return s.Background(tk.BgLayout)
+	}))
 	page.Children(func() {
-		titleBar(c)
-		ui.Row(c).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-			sidebar(c)
-			contentCard(c)
+		ui.DynamicOn(state.revision.Get, func(int) {
+			ui.DynamicOn(c.TitleBar().Get, titleBar)
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+				sidebar()
+				contentCard()
+			})
 		})
-		feedback.ToastHost(c, feedback.ToastHostProps{})
+		feedback.ToastHost(feedback.ToastHostProps{})
 	})
 }
 

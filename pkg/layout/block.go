@@ -3,7 +3,9 @@ package layout
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/internal/surface"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
@@ -20,47 +22,63 @@ type BlockProps struct {
 	// Variant picks the surface: Filled tints it, Outlined puts it on the container color inside a
 	// border, Borderless has none.
 	Variant BlockVariant
-	// Clickable makes the block a button that deepens its surface under the pointer; ask the
-	// returned element whether it was Clicked.
+	// Clickable makes the block a button that deepens its surface under the pointer; give the
+	// returned element an OnClick handler.
 	Clickable bool
 	// Shadow lifts the block with a soft layered shadow in the border colors.
 	Shadow bool
+	// Glass blurs the backdrop through a translucent surface.
+	Glass bool
 }
 
-var blockTransition = ui.ElementTransition{Duration: 150 * time.Millisecond, Ease: motion.EaseOut, Colors: true}
+var blockTransition = &ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: motion.EaseOut}, Colors: true}
 
 // Block is a rounded column on a Lobe UI surface; give it its size and children.
-func Block(c *ui.Context, p BlockProps) ui.Element {
-	tk := theme.TokensOf(c)
+func Block(p BlockProps) ui.Element {
+	tk := theme.TokensOf()
 	var b ui.Element
 	if p.Clickable {
-		b = ui.ButtonBase(c).Column().AlignItems(ui.Stretch).Justify(ui.Start).Cursor(ui.CursorPointer)
+		b = ui.ButtonBase().Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Start), s.Cursor(s.CursorPointer))
 	} else {
-		b = ui.Box(c)
+		b = ui.Box()
 	}
-	b.Radius(tk.BorderRadius).Transition(blockTransition)
-	hover := p.Clickable && b.Hovered()
+	b.Style(s.Radius(tk.BorderRadius)).Style(ui.Animate(blockTransition))
 	switch p.Variant {
 	case BlockOutlined:
-		border := tk.BorderSecondary
-		if hover {
-			border = tk.Border
+		b.Style(s.BorderWidth(1), s.BorderColor(tk.BorderSecondary), s.Background(tk.BgContainer))
+		if p.Clickable {
+			b.Style(s.Hover(s.BorderColor(tk.Border)))
 		}
-		b.Border(1, border).Background(tk.BgContainer)
 	case BlockBorderless:
-		if hover {
-			b.Background(tk.FillTertiary)
+		if p.Clickable {
+			b.Style(s.Hover(s.Background(tk.FillTertiary)))
 		}
 	default:
-		if hover {
-			b.Background(tk.FillSecondary)
-		} else {
-			b.Background(tk.FillTertiary)
+		b.Style(s.Background(tk.FillTertiary))
+		if p.Clickable {
+			b.Style(s.Hover(s.Background(tk.FillSecondary)))
 		}
 	}
+	if p.Glass {
+		glass := surface.Glass{Tint: tk.BgLayout}
+		if p.Variant == BlockOutlined {
+			glass.Tint = tk.BgContainer
+		} else if p.Clickable {
+			fill := tk.FillSecondary
+			if p.Variant == BlockBorderless {
+				fill = tk.FillTertiary
+			}
+			glass.Hover = tk.BgLayout.Mix(s.RGB(fill.R, fill.G, fill.B), float32(fill.A)/255)
+		}
+		glass.Apply(b)
+	}
 	if p.Shadow {
-		b.Shadow(0, 1, 0, -1, tk.Border).Shadow(0, 1, 2, -0.5, tk.Border).
-			Shadow(0, 2, 2, -1, tk.BorderSecondary).Shadow(0, 3, 6, -4, tk.BorderSecondary)
+		b.Style(s.Shadow(
+			s.BoxShadow{Y: 1, Spread: -1, Color: tk.Border},
+			s.BoxShadow{Y: 1, Blur: 2, Spread: -0.5, Color: tk.Border},
+			s.BoxShadow{Y: 2, Blur: 2, Spread: -1, Color: tk.BorderSecondary},
+			s.BoxShadow{Y: 3, Blur: 6, Spread: -4, Color: tk.BorderSecondary},
+		))
 	}
 	return b
 }

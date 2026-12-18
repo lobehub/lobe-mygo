@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`layout.DraggableSideNav` keeps its expanded width in a `*float32` and its state in a `*bool`. The tab on its edge, shown on hover, toggles it; a drag resizes it, and leaving it under a third of the way from `MinWidth` to its width collapses it. The body, `Header` and `Footer` get a `SideNavState`: `Expanded` says which content to build, kept at its width and clipped while the nav animates, and `Collapse` goes from 0 to 1 with the width. Given to `List`'s `Collapse` with `RailWidth`, it slides the rows into centered squares along the way.
+`layout.DraggableSideNav` shares a `*ui.Signal[float32]` for expanded width and a `*ui.Signal[bool]` for whether it is expanded. The tab on its edge toggles it, and dragging the edge resizes it. The body, `Header`, and `Footer` receive a `SideNavState`. Its `Expanded` field tells them which content to build. Pass its `CollapseReader` and `RailWidth` to `display.List` to slide the rows into centered squares as the nav collapses.
 
 ## Basic Usage
 

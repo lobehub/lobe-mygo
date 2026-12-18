@@ -3,13 +3,11 @@ package registry
 import (
 	"slices"
 	"testing"
-
-	"github.com/egoist/mygo/ui"
 )
 
 func TestAddGetNames(t *testing.T) {
 	defer reset()
-	view := func(c *ui.Context) {}
+	view := func() {}
 	Add("b/two", view)
 	Add("a/one", view)
 	if _, ok := Get("a/one"); !ok {
@@ -25,13 +23,13 @@ func TestAddGetNames(t *testing.T) {
 
 func TestAddDuplicatePanics(t *testing.T) {
 	defer reset()
-	Add("x", func(c *ui.Context) {})
+	Add("x", func() {})
 	defer func() {
 		if recover() == nil {
 			t.Error("second Add of x did not panic")
 		}
 	}()
-	Add("x", func(c *ui.Context) {})
+	Add("x", func() {})
 }
 
-func reset() { demos = map[string]func(c *ui.Context){} }
+func reset() { demos = map[string]func(){} }

@@ -5,6 +5,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	mmd "github.com/egoist/mygo/ui/markdown"
 	"github.com/lobehub/lobe-mygo/pkg/code"
@@ -55,17 +56,21 @@ type MarkdownProps struct {
 	// FullFeaturedCodeBlock shows code blocks with Highlighter's full-featured header; without
 	// it a block of one short line shows as a Snippet.
 	FullFeaturedCodeBlock bool
-	// OnLink handles a click on a link, given its destination; links open in the browser or the
-	// router around the view without it.
+	// Code overrides rendering for the listed fence languages, matched exactly by the first
+	// word of the fence's info string. Read the block's Code and Open in bindings to follow it
+	// while it streams. Unmatched languages use the usual Snippet or Highlighter.
+	Code map[string]func(*mmd.CodeBlockView)
+	// OnLink handles a click on a link, given its destination. By default web links open in the
+	// browser and heading anchors scroll in place.
 	OnLink func(url string)
 	// LoadImage loads an image's URL off the UI goroutine; images show as their descriptions
 	// without it.
 	LoadImage func(url string) (ui.ImageSource, error)
-	// Animated tells a source still being written, as a language model's reply: it shows at an
-	// even pace, each unit fading in, what is half written showing as it will most likely end.
-	// Clear it once the reply is complete, in the same place: what is still coming in carries on,
-	// and Revealed tells when it is done.
+	// Animated shows a source still being written at an even pace.
 	Animated bool
+	// Done, when provided, reports when an animated source is complete.
+	// The view tracks it alongside the source until the last text is revealed.
+	Done func() bool
 	// Smoothing is how evenly an animated source comes in.
 	Smoothing Smoothing
 	// Granularity is what an animated source shows at a time.
@@ -112,7 +117,7 @@ func themeFor(tk *theme.Tokens, p MarkdownProps) *mmd.Theme {
 		QuoteBar:         tk.Border,
 		QuoteText:        tk.TextSecondary,
 		QuoteBarWidth:    4,
-		Alerts:           [5]ui.Color{tk.Info, tk.Success, tk.Purple, tk.Warning, tk.Error},
+		Alerts:           [5]style.Color{tk.Info, tk.Success, tk.Purple, tk.Warning, tk.Error},
 		Rule:             tk.Border,
 		TableBorder:      tk.BorderSecondary,
 		TableHeader:      tk.FillQuaternary,
@@ -128,58 +133,43 @@ func themeFor(tk *theme.Tokens, p MarkdownProps) *mmd.Theme {
 	return th
 }
 
-type themeKey struct {
-	dark bool
-	s    scale
-}
-
-type view struct {
-	opts mmd.Options
-	key  themeKey
-	set  bool
-}
-
-// Markdown shows src, Markdown finished or, Animated, still being written, in Lobe's typography: CommonMark with tables, task
-// lists, footnotes, GitHub's alerts and the rest of mygo's extensions, its code blocks as
-// Highlighter shows them. Its text is selectable and copies as text, HTML or Markdown.
-func Markdown(c *ui.Context, src string, p MarkdownProps) ui.Element {
-	tk := theme.TokensOf(c)
-	root := ui.Column(c).AlignSelf(ui.Stretch)
-	v := ui.Local(root, "markdown", func() *view { return &view{} })
-	key := themeKey{dark: tk.Dark, s: scaleOf(p)}
-	if !(*v).set || (*v).key != key {
-		(*v).opts.Theme = themeFor(tk, p)
-		(*v).key, (*v).set = key, true
-	}
-	o := &(*v).opts
+// Markdown shows src in Lobe's typography, with selectable text and highlighted code blocks.
+func Markdown[V ui.StringValue](src V, p MarkdownProps) *mmd.ViewElement {
 	reveal := revealFor(p)
-	o.Reveal = &reveal
-	o.OnLink = p.OnLink
-	o.LoadImage = p.LoadImage
+	o := mmd.Options{
+		Theme:     themeFor(theme.TokensOf(), p),
+		Reveal:    &reveal,
+		OnLink:    p.OnLink,
+		LoadImage: p.LoadImage,
+		Code:      p.Code,
+	}
 	size := o.Theme.FontSize * 0.85
 	full := p.FullFeaturedCodeBlock
-	o.CodeBlock = func(c *ui.Context, b *mmd.CodeBlockView) {
-		src := b.Code()
-		if !full && singleLine(src) {
-			code.Snippet(c, src, code.SnippetProps{Language: b.Language, FontSize: size})
-			return
-		}
-		code.Highlighter(c, src, code.HighlighterProps{Language: b.Language, FullFeatured: full, FontSize: size})
+	o.CodeBlock = func(b *mmd.CodeBlockView) {
+		ui.DynamicOn(b.Code, func(src string) {
+			if !full && singleLine(src) {
+				code.Snippet(src, code.SnippetProps{Language: b.Language, FontSize: size})
+				return
+			}
+			code.Highlighter(src, code.HighlighterProps{Language: b.Language, FullFeatured: full, FontSize: size})
+		})
 	}
-	var md ui.Element
-	root.Children(func() {
-		if p.Animated {
-			md = mmd.Stream(c, src, o)
-		} else {
-			md = mmd.View(c, src, o)
+	var md *mmd.ViewElement
+	ui.Column().Style(style.AlignSelf(style.Stretch)).Children(func() {
+		switch {
+		case p.Done != nil:
+			md = mmd.Stream(src, p.Done, &o)
+		case p.Animated:
+			md = mmd.Stream(src, false, &o)
+		default:
+			md = mmd.View(src, &o)
 		}
 	})
 	return md
 }
 
-// Revealed reports whether el, a Markdown built this frame, shows all of its source, done fading
-// in: a chat shows a reply's actions once it is complete and Revealed.
-func Revealed(el ui.Element) bool { return mmd.Revealed(el) }
+// Revealed reports whether the Markdown view has shown all of its source.
+func Revealed(el *mmd.ViewElement) bool { return el.Revealed().Get() }
 
 func revealFor(p MarkdownProps) mmd.Reveal {
 	r := mmd.Reveal{Unit: mmd.ByCharacter, CatchUp: 120 * time.Millisecond, Fade: 300 * time.Millisecond}

@@ -1,10 +1,13 @@
 package feedback
 
-import "testing"
+import (
+	"github.com/egoist/mygo/ui"
+	"testing"
+)
 
 func TestModalSpeaksChinese(t *testing.T) {
-	open, oks := true, 0
-	tt := modalTester(&open, ModalProps{Title: "Delete files"}, &oks)
+	open, oks := ui.NewSignal(true), 0
+	tt := modalTester(open, ModalProps{Title: "Delete files"}, &oks)
 	tt.SetLocale("zh-Hans")
 	settle(tt)
 	for _, s := range []string{"确定", "取消"} {

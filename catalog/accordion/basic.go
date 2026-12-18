@@ -1,6 +1,7 @@
 package accordion
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 )
@@ -14,16 +15,16 @@ var (
 	}
 )
 
-func Basic(c *ui.Context) {
-	ui.Column(c).Width(480).Height(200).Children(func() {
+func Basic() {
+	ui.Column().Style(s.Width(480), s.Height(200)).Children(func() {
 		items := make([]display.AccordionItem, len(faq))
 		for i, f := range faq {
 			items[i] = display.AccordionItem{Key: f.key, Title: f.q}
 		}
-		display.Accordion(c, faqOpen, display.AccordionProps{Items: items, Single: true}, func(key string) {
+		display.Accordion(faqOpen, display.AccordionProps{Items: items, Single: true}, func(key string) {
 			for _, f := range faq {
 				if f.key == key {
-					ui.Text(c, f.a)
+					ui.Text(f.a)
 				}
 			}
 		})

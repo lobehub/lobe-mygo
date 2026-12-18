@@ -3,6 +3,7 @@ package display
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
@@ -46,9 +47,9 @@ var headingScale = [6]float32{1, 2.5, 2, 1.5, 1.25, 1}
 const shinyPeriod = 1500 * time.Millisecond
 
 // Text shows s in the Lobe UI type styles.
-func Text(c *ui.Context, s string, p TextProps) ui.Element {
-	tk := theme.TokensOf(c)
-	t := ui.Text(c, s)
+func Text(s string, p TextProps) ui.Element {
+	tk := theme.TokensOf()
+	t := ui.Text(s)
 	color := tk.Text
 	switch p.Type {
 	case TextSecondary:
@@ -63,43 +64,44 @@ func Text(c *ui.Context, s string, p TextProps) ui.Element {
 		color = tk.Info
 	}
 	if p.Heading >= 1 && p.Heading <= 5 {
-		t.FontSize(tk.FontSize * headingScale[p.Heading]).FontWeight(700).LineHeight(1.25)
+		t.Style(style.FontSize(tk.FontSize*headingScale[p.Heading]), style.FontWeight(700), style.LineHeight(1.25))
 	}
 	if p.FontSize > 0 {
-		t.FontSize(p.FontSize)
+		t.Style(style.FontSize(p.FontSize))
 	}
 	if p.Strong {
-		t.FontWeight(700)
+		t.Style(style.FontWeight(700))
 	}
 	if p.Italic {
-		t.Italic()
+		t.Style(style.Italic(true))
 	}
 	if p.Underline {
-		t.Underline()
+		t.Style(style.Underline(true))
 	}
 	if p.Delete {
-		t.Strikethrough()
+		t.Style(style.Strikethrough(true))
 	}
 	if p.Code {
-		t.Font("monospace")
+		t.Style(style.Font("monospace"))
 	}
 	if p.Mark {
-		t.Background(tk.Yellow)
-		color = ui.RGB(0, 0, 0)
+		t.Style(style.Background(tk.Yellow))
+		color = style.RGB(0, 0, 0)
 	}
 	if p.Disabled {
 		color = tk.TextDisabled
-		t.Cursor(ui.CursorNotAllowed)
+		t.Style(style.Cursor(style.CursorNotAllowed))
 	}
 	switch {
 	case p.Rows == 1:
-		t.SingleLine()
+		t.Style(style.SingleLine(true))
 	case p.Rows > 1:
-		t.MaxLines(p.Rows)
+		t.Style(style.MaxLines(p.Rows))
 	}
-	t.TextColor(color)
+	t.Style(style.TextColor(color))
 	if p.Shiny {
-		t.MaskLinearGradient(shinyMask(t.Loop("shiny", shinyPeriod, ui.Linear)))
+		progress := ui.Loop(shinyPeriod, ui.Linear)
+		ui.Effect(func() { t.Mask(ui.Mask{Image: shinyMask(progress.Get())}) })
 	}
 	return t
 }
@@ -110,7 +112,7 @@ func Text(c *ui.Context, s string, p TextProps) ui.Element {
 func shinyMask(progress float32) ui.LinearGradient {
 	const dim = 0.28
 	peaks := [2]float32{2 * progress, 2*progress - 2}
-	at := func(x float32) ui.Color {
+	at := func(x float32) style.Color {
 		a := float32(dim)
 		for _, p := range peaks {
 			d := x - p
@@ -121,7 +123,7 @@ func shinyMask(progress float32) ui.LinearGradient {
 				a = max(a, 1-(1-dim)*d/0.5)
 			}
 		}
-		return ui.RGBA(0, 0, 0, a)
+		return style.RGBA(0, 0, 0, a)
 	}
 	stops := []ui.GradientStop{{Color: at(0), At: 0}}
 	for _, p := range []float32{peaks[1] - 0.5, peaks[1], peaks[1] + 0.5, peaks[0] - 0.5, peaks[0], peaks[0] + 0.5} {

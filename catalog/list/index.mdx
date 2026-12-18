@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import variants from './variants.go?raw';
 
-`display.List` returns the `Key` of the row clicked in the frame; keep the chosen one and pass it back as `Active`.
+`display.List` passes the activated row's `Key` to `OnSelect`. Use `Active` for a fixed selection or `ActiveReader` for a selection that can change after mounting.
 
 ## Basic Usage
 

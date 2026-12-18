@@ -4,37 +4,38 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 var (
-	green = ui.RGB(30, 200, 60)
-	blue  = ui.RGB(40, 60, 220)
+	green = style.RGB(30, 200, 60)
+	blue  = style.RGB(40, 60, 220)
 )
 
 func galleryTester() *ui.Tester {
 	srcs := []ui.ImageSource{solidOf(400, 200, red), solidOf(400, 200, green), solidOf(400, 200, blue)}
 	names := []string{"one", "two", "three"}
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(40).Children(func() {
-			ImageGroup(c, func(g *ImageGallery) {
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(style.Padding(40)).Children(func() {
+			ImageGroup(func(g *ImageGallery) {
 				for i, src := range srcs {
-					Image(c.Key(i), src, ImageProps{Size: 80, Gallery: g}).Label(names[i])
+					Image(src, ImageProps{Size: 80, Gallery: g}).Key(i).Label(names[i])
 				}
-			}).Row().Gap(8)
+			}).Style(style.Direction(style.Horizontal), style.Gap(8))
 		})
 	}, winW, winH)
 }
 
-func previewColor(tt *ui.Tester) ui.Color { return testkit.PixelAt(tt, winW, 400, 300) }
+func previewColor(tt *ui.Tester) style.Color { return testkit.PixelAt(tt, winW, 400, 300) }
 
 func TestImageGroupSwitchesBetweenImages(t *testing.T) {
 	tt := galleryTester()
 	two, _ := tt.Find("two")
-	tt.ClickAt(two.X+40, two.Y+40)
+	tt.ClickAt(ui.Point{X: two.X + 40, Y: two.Y + 40})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if !tt.HasText("2 / 3") || !testkit.Near(previewColor(tt), green) {
@@ -64,12 +65,18 @@ func TestImageGroupSwitchesBetweenImages(t *testing.T) {
 		t.Errorf("the shown image's thumbnail stays visible under the backdrop: %+v", got)
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Advance(250 * time.Millisecond)
-	tt.Frame()
+	tt.Advance(150 * time.Millisecond)
 	r, ok := previewBox(t, tt)
+	if !ok {
+		t.Fatal("preview disappeared during its return flight")
+	}
 	cx := r.X + r.W/2
-	if d1, d2 := abs(cx-(one.X+40)), abs(cx-(two.X+40)); !ok || d1 >= d2 {
+	if d1, d2 := abs(cx-(one.X+40)), abs(cx-(two.X+40)); d1 >= d2 {
 		t.Errorf("closing from the first image: center %v is %v from its thumbnail and %v from the one opened, want it flying to the first", cx, d1, d2)
+	}
+	tt.Advance(time.Second)
+	if _, ok := previewBox(t, tt); ok {
+		t.Error("preview remains after its return flight")
 	}
 }
 

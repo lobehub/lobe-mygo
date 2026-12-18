@@ -1,16 +1,12 @@
 package dropdownmenu
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/overlay"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
-)
-
-var (
-	menuOpen bool
-	lastPick = "nothing yet"
 )
 
 var fileItems = []overlay.MenuItem{
@@ -22,17 +18,16 @@ var fileItems = []overlay.MenuItem{
 	{Key: "delete", Label: "Delete", Icon: lucide.Trash(), Danger: true},
 }
 
-func Basic(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	ui.Column(c).Gap(12).AlignItems(ui.Center).Children(func() {
-		key := overlay.DropdownMenu(c, &menuOpen, overlay.DropdownMenuProps{Items: fileItems}, func(t ui.Element) {
-			action.StyleButton(c, t, "Actions", action.ButtonProps{}).Children(func() {
-				ui.Icon(c, lucide.ChevronDown()).FontSize(14).TextColor(tk.TextTertiary)
+func Basic() {
+	var menuOpen = ui.NewSignal(false)
+	lastPick := ui.NewSignal("nothing yet")
+	tk := theme.TokensOf()
+	ui.Column().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+		overlay.DropdownMenu(menuOpen, overlay.DropdownMenuProps{Items: fileItems, OnChoose: lastPick.Set}, func(t ui.Element) {
+			action.StyleButton(t, "Actions", action.ButtonProps{}).Children(func() {
+				ui.Icon(lucide.ChevronDown()).Style(s.FontSize(14), s.TextColor(tk.TextTertiary))
 			})
 		})
-		if key != "" {
-			lastPick = key
-		}
-		ui.Text(c, "Last chosen: "+lastPick).TextColor(tk.TextSecondary)
+		ui.Textf("Last chosen: %s", lastPick).Style(s.TextColor(tk.TextSecondary))
 	})
 }

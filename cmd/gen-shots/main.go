@@ -16,6 +16,7 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/catalog/home"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -89,21 +90,20 @@ func tile(t home.Tile, dark bool) *image.NRGBA {
 	return unmatte(black, white)
 }
 
-func shot(view func(c *ui.Context), w, h float32, dark bool, bg *color.RGBA, settle time.Duration) *image.RGBA {
+func shot(view func(), w, h float32, dark bool, bg *color.RGBA, settle time.Duration) *image.RGBA {
 	return shotAt(view, w, h, scale, dark, bg, settle)
 }
 
-func shotAt(view func(c *ui.Context), w, h, scale float32, dark bool, bg *color.RGBA, settle time.Duration) *image.RGBA {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		frame := ui.Column(c).Fill().Center()
+func shotAt(view func(), w, h, scale float32, dark bool, bg *color.RGBA, settle time.Duration) *image.RGBA {
+	tt := ui.NewTesterWith(func() {
+		theme.Apply()
+		frame := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center))
 		if bg != nil {
-			frame.Background(ui.RGB(bg.R, bg.G, bg.B))
+			frame.Style(s.Background(s.RGB(bg.R, bg.G, bg.B)))
 		}
-		frame.Children(func() { view(c) })
-	}, int(w), int(h))
+		frame.Children(view)
+	}, w, h, ui.TesterOptions{Dark: dark})
 	tt.SetScale(scale)
-	tt.SetDark(dark)
 	tt.Frame()
 	tt.Advance(settle)
 	tt.Frame()

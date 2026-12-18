@@ -9,12 +9,12 @@ import (
 )
 
 func TestCopyButtonCopiesAndConfirms(t *testing.T) {
-	tt := ui.NewTester(testkit.Centered(func(c *ui.Context) { CopyButton(c, "npm i @lobehub/ui", CopyButtonProps{}) }), 300, 100)
+	tt := ui.NewTester(testkit.Centered(func() { CopyButton("npm i @lobehub/ui", CopyButtonProps{}) }), 300, 100)
 	info, ok := tt.AccessByRole(ui.RoleButton, "Copy")
 	if !ok {
 		t.Fatal("no Copy button")
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
 	if got := tt.Clipboard(); got != "npm i @lobehub/ui" {
 		t.Errorf("clipboard %q", got)

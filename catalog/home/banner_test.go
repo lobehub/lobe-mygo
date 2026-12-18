@@ -3,14 +3,15 @@ package home
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 func TestBannerIsARoundedCardWithTheHeadline(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Box(c).Fill().Background(ui.Hex("#FFFFFF")).Children(func() { Banner(c) })
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#FFFFFF"))).Children(func() { Banner() })
 	}, 1474, 602)
 	tt.SetDark(true)
 	tt.Frame()

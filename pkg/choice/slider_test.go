@@ -4,49 +4,50 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-func sliderTester(v *float64, p SliderProps) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(40, 50).Width(300).Children(func() { Slider(c, v, p).Label("volume") })
+func sliderTester(v *ui.Signal[float64], p SliderProps) *ui.Tester {
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(40, 50), s.Width(300)).Children(func() { Slider(v, p).Label("volume") })
 	}, 300, 100)
 }
 
 func TestSliderClickSetsValue(t *testing.T) {
-	v := 20.0
-	tt := sliderTester(&v, SliderProps{})
+	v := ui.NewSignal(20.0)
+	tt := sliderTester(v, SliderProps{})
 	info, ok := tt.AccessByRole(ui.RoleSlider, "volume")
 	if !ok {
 		t.Fatal("no slider")
 	}
 	r := info.Bounds
-	tt.ClickAt(r.X+4+(r.W-8)*0.75, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + 4 + (r.W-8)*0.75, Y: r.Y + r.H/2})
 	tt.Frame()
-	if math.Abs(v-75) > 1.5 {
-		t.Errorf("value %v after clicking at 75%%, want 75", v)
+	if math.Abs(v.Peek()-75) > 1.5 {
+		t.Errorf("value %v after clicking at 75%%, want 75", v.Peek())
 	}
 }
 
 func TestSliderStepSnaps(t *testing.T) {
-	v := 0.0
-	tt := sliderTester(&v, SliderProps{Max: 10, Step: 5})
+	v := ui.NewSignal(0.0)
+	tt := sliderTester(v, SliderProps{Max: 10, Step: 5})
 	info, _ := tt.AccessByRole(ui.RoleSlider, "volume")
 	r := info.Bounds
-	tt.ClickAt(r.X+4+(r.W-8)*0.6, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + 4 + (r.W-8)*0.6, Y: r.Y + r.H/2})
 	tt.Frame()
-	if v != 5 {
-		t.Errorf("value %v after clicking at 60%% of 0–10 in steps of 5, want 5", v)
+	if v.Peek() != 5 {
+		t.Errorf("value %v after clicking at 60%% of 0–10 in steps of 5, want 5", v.Peek())
 	}
 }
 
 func TestSliderDrawsTrackFillAndThumb(t *testing.T) {
 	tk := theme.Light()
-	v := 50.0
-	tt := sliderTester(&v, SliderProps{})
+	v := ui.NewSignal(50.0)
+	tt := sliderTester(v, SliderProps{})
 	info, _ := tt.AccessByRole(ui.RoleSlider, "volume")
 	r := info.Bounds
 	cy := r.Y + r.H/2

@@ -3,20 +3,21 @@ package layout
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 func blockTester(p BlockProps, clicks *int) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Children(func() {
-			b := Block(c, p).Size(200, 100).Label("block")
-			b.Children(func() { ui.Text(c, "Card") })
-			if b.Clicked() {
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20)).Children(func() {
+			b := Block(p).Style(s.Width(200), s.Height(100)).Label("block")
+			b.Children(func() { ui.Text("Card") })
+			b.OnClick(func() {
 				*clicks++
-			}
+			})
 		})
 	}, 300, 160)
 }
@@ -24,7 +25,7 @@ func blockTester(p BlockProps, clicks *int) *ui.Tester {
 func TestBlockVariants(t *testing.T) {
 	tk := theme.Light()
 	clicks := 0
-	at := func(tt *ui.Tester, x, y float32) ui.Color { return testkit.PixelAt(tt, 300, x, y) }
+	at := func(tt *ui.Tester, x, y float32) s.Color { return testkit.PixelAt(tt, 300, x, y) }
 	filled := blockTester(BlockProps{}, &clicks)
 	if got := at(filled, 120, 100); !testkit.Near(got, testkit.Over(tk.BgLayout, tk.FillTertiary)) {
 		t.Errorf("filled %+v, want FillTertiary", got)
@@ -46,19 +47,19 @@ func TestBlockClickableHovers(t *testing.T) {
 	tk := theme.Light()
 	clicks := 0
 	tt := blockTester(BlockProps{Clickable: true}, &clicks)
-	tt.Move(120, 100)
+	tt.MoveTo(ui.Point{X: 120, Y: 100})
 	tt.Advance(1e9)
 	tt.Frame()
 	if got := testkit.PixelAt(tt, 300, 120, 100); !testkit.Near(got, testkit.Over(tk.BgLayout, tk.FillSecondary)) {
 		t.Errorf("hovered clickable %+v, want FillSecondary", got)
 	}
-	tt.ClickAt(120, 100)
+	tt.ClickAt(ui.Point{X: 120, Y: 100})
 	tt.Frame()
 	if clicks != 1 {
 		t.Errorf("clicks %d", clicks)
 	}
 	plain := blockTester(BlockProps{}, &clicks)
-	plain.Move(120, 100)
+	plain.MoveTo(ui.Point{X: 120, Y: 100})
 	plain.Advance(1e9)
 	plain.Frame()
 	if got := testkit.PixelAt(plain, 300, 120, 100); !testkit.Near(got, testkit.Over(tk.BgLayout, tk.FillTertiary)) {
@@ -66,12 +67,18 @@ func TestBlockClickableHovers(t *testing.T) {
 	}
 }
 
+func TestBlockGlassFollowsTransparencyPreference(t *testing.T) {
+	testkit.CheckGlass(t, theme.Light().BgLayout, func() {
+		Block(BlockProps{Glass: true}).Style(s.Width(160), s.Height(56))
+	})
+}
+
 func TestClickableBlockLeavesNoStrayElement(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Row(c).Gap(16).Children(func() {
-			Block(c.Key("a"), BlockProps{Clickable: true}).Size(100, 50).Label("A")
-			Block(c.Key("b"), BlockProps{}).Size(100, 50).Label("B")
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Row().Style(s.Gap(16)).Children(func() {
+			Block(BlockProps{Clickable: true}).Key("a").Style(s.Width(100), s.Height(50)).Label("A")
+			Block(BlockProps{}).Key("b").Style(s.Width(100), s.Height(50)).Label("B")
 		})
 	}, 400, 100)
 	a, _ := tt.Find("A")

@@ -3,6 +3,7 @@ package layout
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/l10n"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
@@ -46,83 +47,121 @@ var (
 	seamFade    = ui.Animation{Duration: 160 * time.Millisecond, Ease: motion.EaseOut}
 )
 
-// DraggablePanel shows content in a panel at an edge of its container, *size DIPs wide (or tall at
-// Top and Bottom) while *expanded is true. Dragging the seam on its inner edge resizes it; the
+// DraggablePanel shows content in a panel at an edge of its container, size DIPs wide (or tall at
+// Top and Bottom) while expanded is true. Dragging the seam on its inner edge resizes it; the
 // button on the seam collapses and expands it, and the content keeps its size and slides out with
 // the inner edge.
-func DraggablePanel(c *ui.Context, size *float32, expanded *bool, p DraggablePanelProps, content func()) ui.Element {
-	tk := theme.TokensOf(c)
+func DraggablePanel(size *ui.Signal[float32], expanded *ui.Signal[bool], p DraggablePanelProps, content func()) ui.Element {
+	tk := theme.TokensOf()
 	horizontal := p.Placement == Right || p.Placement == Left
 
-	root := ui.Box(c).Shrink(0).AlignSelf(ui.Stretch).ZIndex(1)
-	drag := ui.Local(root, "drag", func() panelDrag { return panelDrag{} })
-
-	var dx, dy float32
-	var held bool
+	root := ui.Box().Style(s.NoShrink(true), s.AlignSelf(s.Stretch), s.ZIndex(1))
+	drag := new(panelDrag)
+	hovered := ui.NewSignal(false)
+	root.OnHover(hovered.Set)
+	target := func() float32 {
+		if expanded.Get() {
+			return size.Get()
+		}
+		return 0
+	}
+	current := ui.AnimateTo(target, panelResize)
+	if horizontal {
+		root.Style(s.Dynamic(func() s.Attr { return s.Width(current.Get()) }))
+	} else {
+		root.Style(s.Dynamic(func() s.Attr { return s.Height(current.Get()) }))
+	}
 	root.Children(func() {
-		ui.Box(c).Fill().Clip().Children(func() {
-			body := ui.Column(c).Absolute()
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
+			body := ui.Column().Style(s.Position(s.Absolute))
 			switch p.Placement {
 			case Left:
-				body.Right(0).Top(0).Bottom(0).Width(*size)
+				body.Style(s.Right(0), s.Top(0), s.Bottom(0), s.Dynamic(func() s.Attr { return s.Width(size.Get()) }))
 			case Top:
-				body.Bottom(0).Left(0).Right(0).Height(*size)
+				body.Style(s.Bottom(0), s.Left(0), s.Right(0), s.Dynamic(func() s.Attr { return s.Height(size.Get()) }))
 			case Bottom:
-				body.Top(0).Left(0).Right(0).Height(*size)
+				body.Style(s.Top(0), s.Left(0), s.Right(0), s.Dynamic(func() s.Attr { return s.Height(size.Get()) }))
 			default:
-				body.Left(0).Top(0).Bottom(0).Width(*size)
+				body.Style(s.Left(0), s.Top(0), s.Bottom(0), s.Dynamic(func() s.Attr { return s.Width(size.Get()) }))
 			}
 			body.Children(content)
 		})
 
-		handle := edge(ui.ButtonBase(c).Absolute(), p.Placement, -4, 8).Role(ui.RoleSeparator).Label(l10n.Text(c, "panelResize"))
+		handle := edge(ui.ButtonBase().Style(s.Position(s.Absolute)), p.Placement, -4, 8).
+			Role(ui.RoleSeparator).Label(l10n.Text("panelResize"))
 		if horizontal {
-			handle.Cursor(ui.CursorResizeColumn)
+			handle.Style(s.Cursor(s.CursorResizeColumn))
 		} else {
-			handle.Cursor(ui.CursorResizeRow)
+			handle.Style(s.Cursor(s.CursorResizeRow))
 		}
-		dx, dy, held = handle.Dragged()
-		seam := tk.BorderSecondary
+		seamHover, pressing := ui.NewSignal(false), ui.NewSignal(false)
+		handle.OnHover(seamHover.Set)
+		trackPointer(handle, func(dx, dy float32, held bool) {
+			resize(dx, dy, held, size, expanded, drag, p)
+			pressing.Set(held)
+			if held {
+				current.Jump(ui.Untrack(target))
+			} else {
+				root.SetChanged()
+			}
+		})
+		line := tk.BorderSecondary
 		if p.NoBorder {
-			seam = tk.BorderSecondary.Alpha(0)
+			line = line.Alpha(0)
 		}
-		switch {
-		case held:
-			seam = tk.Primary
-		case handle.Hovered():
-			seam = tk.Fill
-		}
-		edge(ui.Box(c).Absolute().IgnoreInput(true), p.Placement, 0, 1).
-			Background(root.AnimateColor("seam", seam, seamFade))
+		seam := ui.AnimateColorTo(func() s.Color {
+			switch {
+			case pressing.Get():
+				return tk.Primary
+			case seamHover.Get():
+				return tk.Fill
+			default:
+				return line
+			}
+		}, seamFade)
+		edge(ui.Box().Style(s.Position(s.Absolute)).IgnoreInput(true), p.Placement, 0, 1).Style(s.Background(seam.Get))
 
 		if !p.NoToggle {
-			panelToggle(c, tk, root, expanded, p.Placement)
+			panelToggle(tk, expanded, hovered, p.Placement, func() {
+				expanded.Set(!expanded.Peek())
+				root.SetChanged()
+			})
 		}
 	})
-
-	resize(dx, dy, held, size, expanded, drag, p)
-
-	target := float32(0)
-	if *expanded {
-		target = *size
-	}
-	var current float32
-	if drag.pressing {
-		current = root.Jump("size", target)
-	} else {
-		current = root.AnimateTo("size", target, panelResize)
-	}
-	if horizontal {
-		root.Width(current)
-	} else {
-		root.Height(current)
-	}
 	return root
 }
 
-func resize(dx, dy float32, held bool, size *float32, expanded *bool, d *panelDrag, p DraggablePanelProps) {
+// trackPointer reports movement in window coordinates so a moving handle can
+// keep following the pointer.
+func trackPointer(el ui.Element, change func(dx, dy float32, held bool)) {
+	var last ui.Point
+	var held bool
+	el.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Button != 0 {
+			return
+		}
+		switch ev.Kind {
+		case ui.PointerPress:
+			last, held = ev.Window, true
+			change(0, 0, true)
+		case ui.PointerMove:
+			if held {
+				change(ev.Window.X-last.X, ev.Window.Y-last.Y, true)
+				last = ev.Window
+			}
+		case ui.PointerRelease, ui.PointerCancel:
+			if held {
+				held = false
+				change(0, 0, false)
+			}
+		}
+	})
+}
+
+func resize(dx, dy float32, held bool, size *ui.Signal[float32], expanded *ui.Signal[bool], d *panelDrag, p DraggablePanelProps) {
 	if held && !d.pressing {
-		d.pressing, d.start, d.raw = true, *size, *size
+		d.pressing, d.start = true, size.Peek()
+		d.raw = d.start
 	}
 	if held {
 		switch p.Placement {
@@ -135,15 +174,17 @@ func resize(dx, dy float32, held bool, size *float32, expanded *bool, d *panelDr
 		case Top:
 			d.raw += dy
 		}
-		*size = max(d.raw, p.MinSize)
+		next := max(d.raw, p.MinSize)
 		if p.MaxSize > 0 {
-			*size = min(*size, p.MaxSize)
+			next = min(next, p.MaxSize)
 		}
+		size.Set(next)
 	}
 	if !held && d.pressing {
 		d.pressing = false
 		if p.CollapseThreshold > 0 && d.raw <= p.CollapseThreshold {
-			*expanded, *size = false, d.start
+			expanded.Set(false)
+			size.Set(d.start)
 		}
 	}
 }
@@ -151,49 +192,55 @@ func resize(dx, dy float32, held bool, size *float32, expanded *bool, d *panelDr
 func edge(e ui.Element, placement Placement, offset, thickness float32) ui.Element {
 	switch placement {
 	case Left:
-		return e.Top(0).Bottom(0).Right(offset).Width(thickness)
+		return e.Style(s.Top(0), s.Bottom(0), s.Right(offset), s.Width(thickness))
 	case Top:
-		return e.Left(0).Right(0).Bottom(offset).Height(thickness)
+		return e.Style(s.Left(0), s.Right(0), s.Bottom(offset), s.Height(thickness))
 	case Bottom:
-		return e.Left(0).Right(0).Top(offset).Height(thickness)
+		return e.Style(s.Left(0), s.Right(0), s.Top(offset), s.Height(thickness))
 	}
-	return e.Top(0).Bottom(0).Left(offset).Width(thickness)
+	return e.Style(s.Top(0), s.Bottom(0), s.Left(offset), s.Width(thickness))
 }
 
-func panelToggle(c *ui.Context, tk *theme.Tokens, root ui.Element, expanded *bool, placement Placement) {
-	label, icon := l10n.Text(c, "panelCollapse"), collapseIcon(placement, *expanded)
-	if !*expanded {
-		label = l10n.Text(c, "panelExpand")
+func panelToggle(tk *theme.Tokens, open, parentHover *ui.Signal[bool], placement Placement, toggle func()) {
+	buttonHover := ui.NewSignal(false)
+	collapseLabel, expandLabel := l10n.Text("panelCollapse"), l10n.Text("panelExpand")
+	label := func() string {
+		if open.Get() {
+			return collapseLabel
+		}
+		return expandLabel
 	}
-	offset := float32(-8)
-	if !*expanded {
-		offset = -16
+	offset := func() s.Length {
+		if open.Get() {
+			return s.Offset(-8)
+		}
+		return s.Offset(-16)
 	}
-	b := ui.ButtonBase(c).Label(label).Absolute().Radius(8).Cursor(ui.CursorPointer).
-		Background(tk.BgContainer).Border(1, tk.BorderSecondary)
+	b := ui.ButtonBase().Label(label).Style(s.Position(s.Absolute), s.Radius(8), s.Cursor(s.CursorPointer),
+		s.Background(tk.BgContainer), s.BorderWidth(1), s.BorderColor(tk.BorderSecondary),
+		s.TextColor(tk.TextTertiary), s.Hover(s.TextColor(tk.TextSecondary))).
+		OnHover(buttonHover.Set).OnClick(toggle)
 	switch placement {
 	case Left:
-		b.Right(offset).TopPercent(50).TranslatePercent(0, -50).Size(16, 40)
+		b.Style(s.Right(offset), s.Top(s.Percent(50)), s.TranslatePercent(0, -50), s.Width(16), s.Height(40))
 	case Top:
-		b.Bottom(offset).LeftPercent(50).TranslatePercent(-50, 0).Size(40, 16)
+		b.Style(s.Bottom(offset), s.Left(s.Percent(50)), s.TranslatePercent(-50, 0), s.Width(40), s.Height(16))
 	case Bottom:
-		b.Top(offset).LeftPercent(50).TranslatePercent(-50, 0).Size(40, 16)
+		b.Style(s.Top(offset), s.Left(s.Percent(50)), s.TranslatePercent(-50, 0), s.Width(40), s.Height(16))
 	default:
-		b.Left(offset).TopPercent(50).TranslatePercent(0, -50).Size(16, 40)
+		b.Style(s.Left(offset), s.Top(s.Percent(50)), s.TranslatePercent(0, -50), s.Width(16), s.Height(40))
 	}
-	shown := float32(0)
-	if !*expanded || root.Hovered() || b.Hovered() || b.FocusVisible() {
-		shown = 1
-	}
-	b.Opacity(b.AnimateTo("shown", shown, seamFade))
-	glyph := tk.TextTertiary
-	if b.Hovered() {
-		glyph = tk.TextSecondary
-	}
-	b.Children(func() { ui.Icon(c, icon).FontSize(12).TextColor(glyph) })
-	if b.Clicked() {
-		*expanded = !*expanded
-	}
+	shown := ui.AnimateTo(func() float32 {
+		if !open.Get() || parentHover.Get() || buttonHover.Get() || b.FocusVisible() {
+			return 1
+		}
+		return 0
+	}, seamFade)
+	b.Style(ui.LiveOpacity(shown.Get)).Children(func() {
+		ui.DynamicOn(open.Get, func(expanded bool) {
+			ui.Icon(collapseIcon(placement, expanded)).Style(s.FontSize(12))
+		})
+	})
 }
 
 func collapseIcon(placement Placement, expanded bool) *ui.SVG {

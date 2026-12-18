@@ -3,6 +3,7 @@ package form
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/choice"
 	"github.com/lobehub/lobe-mygo/pkg/field"
@@ -17,38 +18,38 @@ type Agent struct {
 
 var (
 	agentForm = form.New(Agent{Name: "Translator", Stream: true})
-	saved     = "Not changed yet"
+	saved     = ui.NewSignal("Not changed yet")
 	settings  = form.New(Agent{Name: "Writer"})
 )
 
-func Autosave(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	ui.Row(c).Gap(32).AlignItems(ui.Start).Children(func() {
-		ui.Column(c.Key("autosave")).Width(340).Gap(8).Children(func() {
+func Autosave() {
+	tk := theme.TokensOf()
+	ui.Row().Style(s.Gap(32), s.Align(s.Start)).Children(func() {
+		ui.Column().Key("autosave").Style(s.Width(340), s.Gap(8)).Children(func() {
 			f := agentForm
-			form.View(c, f, form.Props[Agent]{ChangeDebounce: 500 * time.Millisecond, OnValuesChange: func(a Agent) {
-				saved = "Saved “" + a.Name + "” at " + time.Now().Format("15:04:05")
+			form.View(f, form.Props[Agent]{ChangeDebounce: 500 * time.Millisecond, OnValuesChange: func(a Agent) {
+				saved.Set("Saved “" + a.Name + "” at " + time.Now().Format("15:04:05"))
 			}}, func() {
-				form.Group(c, f, form.GroupProps{Title: "Auto-save"}, func() {
-					form.Field(c, f, form.FieldProps{Name: "name", Label: "Name", Value: f.Values.Name}, func() {
-						field.Input(c, &f.Values.Name, field.InputProps{}).Width(160)
+				form.Group(f, form.GroupProps{Title: "Auto-save"}, func() {
+					form.Field(f, form.FieldProps{Name: "name", Label: "Name", Value: func() any { return f.Values.Name }}, func() {
+						field.Input(form.BindValue(f, "name", &f.Values.Name), field.InputProps{}).Style(s.Width(160))
 					})
-					form.Field(c, f, form.FieldProps{Name: "stream", Label: "Stream replies", Value: f.Values.Stream}, func() {
-						choice.Switch(c, &f.Values.Stream, choice.SwitchProps{})
+					form.Field(f, form.FieldProps{Name: "stream", Label: "Stream replies", Value: func() any { return f.Values.Stream }}, func() {
+						choice.Switch(form.BindValue(f, "stream", &f.Values.Stream), choice.SwitchProps{})
 					})
 				})
 			})
-			ui.Text(c, saved).FontSize(12).TextColor(tk.TextSecondary)
+			ui.Text(saved).Style(s.FontSize(12), s.TextColor(tk.TextSecondary))
 		})
-		ui.Column(c.Key("float")).Width(340).Children(func() {
+		ui.Column().Key("float").Style(s.Width(340)).Children(func() {
 			f := settings
-			form.View(c, f, form.Props[Agent]{OnSubmit: func(Agent) error { return nil }}, func() {
-				form.Group(c, f, form.GroupProps{Title: "Floating footer"}, func() {
-					form.Field(c, f, form.FieldProps{Name: "name", Label: "Name", Desc: "Edit to show the footer", Value: f.Values.Name}, func() {
-						field.Input(c, &f.Values.Name, field.InputProps{}).Width(160)
+			form.View(f, form.Props[Agent]{OnSubmit: func(Agent) error { return nil }}, func() {
+				form.Group(f, form.GroupProps{Title: "Floating footer"}, func() {
+					form.Field(f, form.FieldProps{Name: "name", Label: "Name", Desc: "Edit to show the footer", Value: func() any { return f.Values.Name }}, func() {
+						field.Input(form.BindValue(f, "name", &f.Values.Name), field.InputProps{}).Style(s.Width(160))
 					})
 				})
-				form.SubmitFooter(c, f, form.SubmitFooterProps{Float: true, Texts: form.FooterTexts{Submit: "Save"}})
+				form.SubmitFooter(f, form.SubmitFooterProps{Float: true, Texts: form.FooterTexts{Submit: "Save"}})
 			})
 		})
 	})

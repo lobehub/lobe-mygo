@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -40,122 +41,110 @@ type ToggleGroupProps struct {
 	Multiple bool
 }
 
-type toggleState struct{ on, last bool }
+var toggleFade = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 120 * time.Millisecond, Ease: motion.EaseOut}, Colors: true})
 
-var toggleFade = ui.ElementTransition{Duration: 120 * time.Millisecond, Ease: motion.EaseOut, Colors: true}
-
-// ToggleGroup shows toggle buttons whose pressed values *selected holds, in the order of the items.
-func ToggleGroup(c *ui.Context, selected *[]string, p ToggleGroupProps) ui.Element {
-	tk := theme.TokensOf(c)
-	root := ui.Row(c).AlignItems(ui.Center).AlignSelf(ui.Start).Shrink(0)
+// ToggleGroup shows toggle buttons using the bound selection, in the order of the items.
+func ToggleGroup(selected *ui.Signal[[]string], p ToggleGroupProps) ui.Element {
+	tk := theme.TokensOf()
+	root := ui.Row().Style(s.Align(s.Center), s.AlignSelf(s.Start), s.NoShrink(true))
 	switch p.Variant {
 	case ToggleOutlined:
-		root.Border(1, tk.BorderSecondary).Radius(tk.BorderRadius).Clip()
+		root.Style(s.BorderWidth(1), s.BorderColor(tk.BorderSecondary)).Style(s.Radius(tk.BorderRadius)).Style(s.Overflow(s.Clip))
 	case ToggleBorderless:
-		root.Gap(2)
+		root.Style(s.Gap(2))
 	case ToggleSegmented:
-		root.Padding(3).Gap(4).Radius(tk.BorderRadiusLG).Border(1, tk.FillQuaternary).Background(tk.BgLayout)
+		root.Style(s.Padding(3)).Style(s.Gap(4)).Style(s.Radius(tk.BorderRadiusLG)).Style(s.BorderWidth(1), s.BorderColor(tk.FillQuaternary)).Style(s.Background(tk.BgLayout))
 	}
 
-	states := make([]*toggleState, len(p.Items))
-	toggled := -1
-	for i, it := range p.Items {
-		on := slices.Contains(*selected, it.Value)
-		st := ui.Local(root, "toggle:"+it.Value, func() toggleState { return toggleState{on, on} })
-		if st.on != st.last {
-			toggled = i
-		}
-		states[i] = st
-	}
-	if toggled >= 0 {
-		turnedOn := states[toggled].on
+	change := func(index int, on bool) {
 		next := []string{}
+		current := selected.Peek()
 		for i, it := range p.Items {
-			on := slices.Contains(*selected, it.Value)
 			switch {
-			case i == toggled:
-				on = turnedOn
-			case !p.Multiple && turnedOn:
-				on = false
-			}
-			if on {
+			case i == index && on:
+				next = append(next, it.Value)
+			case i != index && (p.Multiple || !on) && slices.Contains(current, it.Value):
 				next = append(next, it.Value)
 			}
 		}
-		*selected = next
+		selected.Set(next)
+		root.SetChanged()
 	}
 
 	root.Children(func() {
 		for i, it := range p.Items {
-			st := states[i]
-			st.on = slices.Contains(*selected, it.Value)
-			st.last = st.on
 			if p.Variant == ToggleOutlined && i > 0 {
-				ui.Box(c.Key("div" + it.Value)).Width(1).AlignSelf(ui.Stretch).Background(tk.BorderSecondary)
+				ui.Box().Key("div"+it.Value).Style(s.Width(1), s.AlignSelf(s.Stretch), s.Background(tk.BorderSecondary))
 			}
-			toggleItem(c.Key(it.Value), tk, st, it, p)
+			on := ui.NewSignal(slices.Contains(selected.Peek(), it.Value))
+			ui.Watch(func() bool { return slices.Contains(selected.Get(), it.Value) }, func(value, _ bool) { on.Set(value) })
+			toggleItem(tk, on, it, p, func() { change(i, on.Peek()) })
 		}
 	})
 	return root
 }
 
-func toggleItem(c *ui.Context, tk *theme.Tokens, st *toggleState, it ToggleItem, p ToggleGroupProps) {
-	b := ui.ToggleBase(c, &st.on).Gap(4).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).
-		Cursor(ui.CursorPointer).Unselectable().Transition(toggleFade)
+func toggleItem(tk *theme.Tokens, on *ui.Signal[bool], it ToggleItem, p ToggleGroupProps, change func()) {
+	b := ui.ToggleBase(on).Key(it.Value).OnChange(change).Style(s.Gap(4), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Cursor(s.CursorPointer)).Unselectable().Style(toggleFade)
 	if it.Disabled {
-		b.Disabled(true).Cursor(ui.CursorNotAllowed)
+		b.Disabled(true).Style(s.Cursor(s.CursorNotAllowed))
 	}
 	if it.Label != "" {
 		b.Label(it.Label)
 	}
-	hovered := b.Hovered() && !it.Disabled
-	var bg, fg ui.Color
+	hover := ui.NewSignal(false)
+	b.OnHover(hover.Set)
 	if p.Variant == ToggleSegmented {
 		height, padding, font := float32(32), float32(12), float32(13)
 		if p.Size == theme.Small {
 			height, padding, font = 26, 10, 12
 		}
-		b.Height(height).PaddingX(padding).FontSize(font).FontWeight(500).Radius(tk.BorderRadius)
-		fg = tk.TextSecondary
-		switch {
-		case it.Disabled:
-			fg = tk.TextDisabled
-		case st.on:
-			bg, fg = tk.BgElevated, tk.Text
-			tk.Elevate(b, theme.BoxShadowTertiary)
-		case hovered:
-			fg = tk.Text
-		}
+		b.Style(s.Height(height), s.Padding(0, padding), s.FontSize(font), s.FontWeight(500), s.Radius(tk.BorderRadius))
 	} else {
 		height, padding := float32(28), float32(8)
 		if p.Size == theme.Small {
 			height, padding = 24, 6
 		}
-		b.Height(height).PaddingX(padding).FontSize(12)
+		b.Style(s.Height(height), s.Padding(0, padding), s.FontSize(12))
 		if p.Variant == ToggleBorderless {
-			b.Radius(tk.BorderRadius)
-		}
-		fg = tk.TextTertiary
-		switch {
-		case it.Disabled && st.on:
-			bg, fg = tk.FillSecondary, tk.TextDisabled
-		case it.Disabled:
-			fg = tk.TextDisabled
-		case st.on && hovered:
-			bg, fg = tk.Fill, tk.TextSecondary
-		case st.on:
-			bg, fg = tk.FillSecondary, tk.Text
-		case hovered:
-			bg, fg = tk.FillSecondary, tk.TextSecondary
+			b.Style(s.Radius(tk.BorderRadius))
 		}
 	}
-	b.Background(bg).TextColor(fg)
+	b.Style(s.Dynamic(func() s.Attr {
+		active, hovered := on.Get(), hover.Get()
+		bg, fg := s.Transparent, tk.TextTertiary
+		if p.Variant == ToggleSegmented {
+			fg = tk.TextSecondary
+			switch {
+			case it.Disabled:
+				fg = tk.TextDisabled
+			case active:
+				bg, fg = tk.BgElevated, tk.Text
+			case hovered:
+				fg = tk.Text
+			}
+		} else {
+			switch {
+			case it.Disabled && active:
+				bg, fg = tk.FillSecondary, tk.TextDisabled
+			case it.Disabled:
+				fg = tk.TextDisabled
+			case active && hovered:
+				bg, fg = tk.Fill, tk.TextSecondary
+			case active:
+				bg, fg = tk.FillSecondary, tk.Text
+			case hovered:
+				bg, fg = tk.FillSecondary, tk.TextSecondary
+			}
+		}
+		return s.Of(s.Background(bg), s.TextColor(fg))
+	}))
 	b.Children(func() {
 		if it.Icon != nil {
-			ui.Icon(c, it.Icon).FontSize(16)
+			ui.Icon(it.Icon).Style(s.FontSize(16))
 		}
 		if it.Label != "" {
-			ui.Text(c, it.Label).SingleLine()
+			ui.Text(it.Label).Style(s.SingleLine(true))
 		}
 	})
 }

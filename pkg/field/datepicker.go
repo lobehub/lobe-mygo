@@ -3,10 +3,11 @@ package field
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/l10n"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
-	"github.com/lobehub/lobe-mygo/pkg/overlay"
+	"github.com/lobehub/lobe-mygo/pkg/motion"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
@@ -32,60 +33,63 @@ type DatePickerProps struct {
 	Disabled bool
 }
 
-// DatePicker chooses a day into *value, the zero time while none is chosen, from a Calendar that
+// DatePicker chooses a day into the bound value, the zero time while none is chosen, from a Calendar that
 // opens below its trigger and closes once a day is chosen. It returns the trigger.
-func DatePicker(c *ui.Context, value *time.Time, p DatePickerProps) ui.Element {
-	tk := theme.TokensOf(c)
+func DatePicker(value *ui.Signal[time.Time], p DatePickerProps) ui.Element {
+	tk := theme.TokensOf()
 	format, placeholder := p.Format, p.Placeholder
 	if format == "" {
 		format = "2006-01-02"
 	}
 	if placeholder == "" {
-		placeholder = l10n.Text(c, "datePickerPlaceholder")
+		placeholder = l10n.Text("datePickerPlaceholder")
 	}
-	box := ui.Row(c).FillWidth().AlignItems(ui.Center)
-	open := ui.Local(box, "open", func() bool { return false })
+	box := ui.Row().Style(s.Width(s.Fill), s.Align(s.Center))
+	open, focused := ui.NewSignal(false), ui.NewSignal(false)
 	var trigger ui.Element
 	box.Children(func() {
-		trigger = styleFieldRow(ui.ButtonBase(c), tk, p.Size).Grow(1).Gap(8).Cursor(ui.CursorPointer).FocusRing(false)
+		trigger = styleFieldRow(ui.ButtonBase(), tk, p.Size).
+			Style(s.Grow(1), s.Gap(8), s.Cursor(s.CursorPointer)).FocusRing(false).OnFocus(focused.Set)
 		if p.Disabled {
-			trigger.Disabled(true).Cursor(ui.CursorNotAllowed)
-			box.Opacity(0.5)
+			trigger.Disabled(true).Style(s.Cursor(s.CursorNotAllowed))
+			box.Style(ui.LiveOpacity(0.5))
 		}
-		clearable := p.AllowClear && !value.IsZero() && !p.Disabled
+		clearable := func() bool { return p.AllowClear && !value.Get().IsZero() && !p.Disabled }
 		trigger.Children(func() {
-			if value.IsZero() {
-				ui.Text(c, placeholder).TextColor(tk.TextPlaceholder).Grow(1).SingleLine()
-			} else {
-				ui.Text(c, value.Format(format)).FontFeatures("tnum").Grow(1).SingleLine()
-			}
-			icon := ui.Icon(c, lucide.Calendar()).TextColor(tk.TextTertiary).Shrink(0)
-			if clearable {
-				icon.Opacity(0)
-			}
+			ui.Text(func() string {
+				if date := value.Get(); !date.IsZero() {
+					return date.Format(format)
+				}
+				return placeholder
+			}).Style(s.TextColor(func() s.Color {
+				if value.Get().IsZero() {
+					return tk.TextPlaceholder
+				}
+				return tk.Text
+			}), s.FontFeatures("tnum"), s.Grow(1), s.SingleLine(true))
+			ui.Icon(lucide.Calendar()).Style(s.TextColor(tk.TextTertiary), s.NoShrink(true), s.Opacity(func() float32 {
+				if clearable() {
+					return 0
+				}
+				return 1
+			}))
 		})
-		styleField(trigger, tk, p.Variant, false, *open || trigger.Focused())
-		if clearable {
-			x := ui.ButtonBase(c).Label(l10n.Text(c, "clear")).Absolute().Right(10).Top(0).Bottom(0).Width(16).Radius(8).Center().
-				Cursor(ui.CursorPointer).TextColor(tk.TextTertiary)
-			if x.Hovered() {
-				x.TextColor(tk.TextSecondary)
-			}
-			if x.Clicked() {
-				*value = time.Time{}
-			}
-			x.Children(func() { ui.Icon(c, lucide.CircleX()).FontSize(14) })
-		}
-		if p.Disabled {
-			return
-		}
-		before := *value
-		panel := overlay.Popover(c, trigger, open, overlay.PopoverProps{Placement: overlay.Bottom}, func() {
-			Calendar(c, value, CalendarProps{DisabledDate: p.DisabledDate, WeekStart: p.WeekStart, NoToday: p.NoToday})
+		styleField(trigger, p.Variant, nil, func() bool { return open.Get() || focused.Get() })
+		ui.Show(clearable, func() {
+			ui.ButtonBase().Label(l10n.Text("clear")).Style(s.Position(s.Absolute), s.Right(10), s.Top(0),
+				s.Bottom(0), s.Width(16), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+				s.Cursor(s.CursorPointer), s.TextColor(tk.TextTertiary), s.Hover(s.TextColor(tk.TextSecondary))).
+				OnClick(func() { value.Set(time.Time{}) }).Children(func() { ui.Icon(lucide.CircleX()).Style(s.FontSize(14)) })
 		})
-		panel.Padding(0).Radius(16)
-		if !value.Equal(before) {
-			*open = false
+		if !p.Disabled {
+			trigger.OnClick(func() { open.Set(!open.Peek()) })
+			ui.PopoverBase(trigger, open, func(panel ui.Element) {
+				panel.Style(s.Radius(16), s.Background(tk.BgElevated), motion.Popup())
+				tk.Elevate(panel, theme.BoxShadowSecondary)
+				panel.Children(func() {
+					calendar(value, CalendarProps{DisabledDate: p.DisabledDate, WeekStart: p.WeekStart, NoToday: p.NoToday}, func() { open.Set(false) })
+				})
+			}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 4})
 		}
 	})
 	return trigger

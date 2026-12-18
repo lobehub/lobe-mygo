@@ -3,25 +3,26 @@ package field
 import (
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-func searchTester(q *string, p SearchBarProps) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Children(func() {
-			SearchBar(c, q, p).Label("search")
-			ui.Button(c, "Elsewhere")
+func searchTester(q *ui.Signal[string], p SearchBarProps) *ui.Tester {
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(style.Padding(20)).Children(func() {
+			SearchBar(q, p).Label("search")
+			ui.Button("Elsewhere")
 		})
 	}, 400, 200)
 }
 
 func TestSearchBarShortKeyTagAndFocus(t *testing.T) {
-	q := ""
-	tt := searchTester(&q, SearchBarProps{ShortKey: "mod+k", Platform: 2})
+	q := ui.NewSignal("")
+	tt := searchTester(q, SearchBarProps{ShortKey: "mod+k", Platform: 2})
 	if !tt.HasText("Ctrl") || !tt.HasText("K") {
 		t.Fatalf("texts %q, want the Ctrl K tag", tt.Texts())
 	}
@@ -35,15 +36,15 @@ func TestSearchBarShortKeyTagAndFocus(t *testing.T) {
 	}
 	tt.Type("lobe")
 	tt.Frame()
-	if q != "lobe" {
-		t.Errorf("query %q", q)
+	if q.Peek() != "lobe" {
+		t.Errorf("query %q", q.Peek())
 	}
 }
 
 func TestSearchBarEnterSearchesAndClearEmpties(t *testing.T) {
-	q := ""
+	q := ui.NewSignal("")
 	var searched []string
-	tt := searchTester(&q, SearchBarProps{OnSearch: func(s string) { searched = append(searched, s) }})
+	tt := searchTester(q, SearchBarProps{OnSearch: func(s string) { searched = append(searched, s) }})
 	if err := tt.Click("search"); err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +58,10 @@ func TestSearchBarEnterSearchesAndClearEmpties(t *testing.T) {
 	if !ok {
 		t.Fatal("no clear button with a query")
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
-	if q != "" {
-		t.Errorf("query %q after clearing", q)
+	if q.Peek() != "" {
+		t.Errorf("query %q after clearing", q.Peek())
 	}
 	if _, ok := tt.AccessByRole(ui.RoleButton, "Clear"); ok {
 		t.Error("clear button shows with an empty query")
@@ -81,8 +82,8 @@ func TestSmallSearchBarHotkeyHasVerticalSpacing(t *testing.T) {
 		{"other", display.HotkeyOther, ui.Ctrl, "Ctrl"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			q := ""
-			tt := searchTester(&q, SearchBarProps{ShortKey: "mod+k", Size: theme.Small, Platform: tc.platform})
+			q := ui.NewSignal("")
+			tt := searchTester(q, SearchBarProps{ShortKey: "mod+k", Size: theme.Small, Platform: tc.platform})
 			if !tt.HasText(tc.wantText) || !tt.HasText("K") {
 				t.Fatalf("texts %q, want %q and K", tt.Texts(), tc.wantText)
 			}
@@ -110,14 +111,14 @@ func TestSmallSearchBarHotkeyHasVerticalSpacing(t *testing.T) {
 			}
 			tt.Type("aion")
 			tt.Frame()
-			if q != "aion" {
-				t.Fatalf("query=%q, want aion", q)
+			if q.Peek() != "aion" {
+				t.Fatalf("query=%q, want aion", q.Peek())
 			}
 			clear := role(t, tt, ui.RoleButton, "Clear")
-			tt.ClickAt(clear.X+clear.W/2, clear.Y+clear.H/2)
+			tt.ClickAt(ui.Point{X: clear.X + clear.W/2, Y: clear.Y + clear.H/2})
 			tt.Frame()
-			if q != "" {
-				t.Fatalf("query=%q after Clear, want empty", q)
+			if q.Peek() != "" {
+				t.Fatalf("query=%q after Clear, want empty", q.Peek())
 			}
 		})
 	}

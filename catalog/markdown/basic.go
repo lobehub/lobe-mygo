@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/markdown"
 )
@@ -15,8 +16,8 @@ const article = "# Lobe MyGo\n\n" +
 	"### Table\n\n| Prop | Type | Default |\n| --- | --- | --- |\n| `Variant` | `Variant` | `Default` |\n| `FontSize` | `float32` | 16 |\n\n" +
 	"---\n\n[^1]: Footnotes gather at the end.\n"
 
-func Basic(c *ui.Context) {
-	ui.Column(c).Width(640).Children(func() {
-		markdown.Markdown(c, article, markdown.MarkdownProps{})
+func Basic() {
+	ui.Column().Style(s.Width(640)).Children(func() {
+		markdown.Markdown(article, markdown.MarkdownProps{})
 	})
 }

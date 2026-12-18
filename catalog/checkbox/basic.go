@@ -5,8 +5,8 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/choice"
 )
 
-var agreed bool
+var agreed = ui.NewSignal(false)
 
-func Basic(c *ui.Context) {
-	choice.Checkbox(c, &agreed, "I agree to the terms", choice.CheckboxProps{})
+func Basic() {
+	choice.Checkbox(agreed, "I agree to the terms", choice.CheckboxProps{})
 }

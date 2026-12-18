@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`feedback.FloatingSheet` sits along the bottom of its container while its `*bool` is true. Heights up to 1 are fractions of the container's height. Dragging the header resizes it between `MinHeight` and `MaxHeight`, or to the closest of its `SnapPoints`, where a quick flick goes to the next one; dragging it under `CloseThreshold` of the lowest closes it, unless `NoDismiss`.
+`feedback.FloatingSheet` sits along the bottom of its container while its `*ui.Signal[bool]` is true. Heights up to 1 are fractions of the container's height. Dragging the header resizes the sheet between `MinHeight` and `MaxHeight` or to the closest of its `SnapPoints`. A quick flick moves it to the next snap point. Dragging far enough below the lowest height dismisses the sheet, subject to `CloseThreshold` and `NoDismiss`.
 
 ## Overlay
 

@@ -4,16 +4,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 func textTester(s string, p TextProps, width float32) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Children(func() {
-			ui.Column(c).Width(width).Children(func() { Text(c, s, p) })
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(style.Padding(20)).Children(func() {
+			ui.Column().Style(style.Width(width)).Children(func() { Text(s, p) })
 		})
 	}, 400, 200)
 }
@@ -22,7 +23,7 @@ func TestTextTypesColorTheInk(t *testing.T) {
 	tk := theme.Light()
 	for _, tc := range []struct {
 		typ  TextType
-		want ui.Color
+		want style.Color
 	}{{TextDefault, tk.Text}, {TextSecondary, tk.TextDescription}, {TextDanger, tk.Error}, {TextSuccess, tk.Success}} {
 		tt := textTester("MMMM", TextProps{Type: tc.typ, FontSize: 32, Strong: true}, 300)
 		r, _ := tt.Find("MMMM")

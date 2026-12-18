@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
@@ -31,17 +32,17 @@ func longReply() string {
 func streamFrames(b *testing.B, chunk int) {
 	reply := longReply()
 	for range b.N {
-		src := ""
-		tt := ui.NewTester(func(c *ui.Context) {
-			theme.Apply(c)
-			ui.Column(c).Padding(20).Children(func() {
-				Markdown(c, src, MarkdownProps{Animated: true})
+		src := ui.NewSignal("")
+		tt := ui.NewTester(func() {
+			theme.Apply()
+			ui.Column().Style(s.Padding(20)).Children(func() {
+				Markdown(src, MarkdownProps{Animated: true})
 			})
 		}, 800, 900)
 		frames := 0
 		start := time.Now()
 		for n := 0; n < len(reply); n += chunk {
-			src = reply[:min(n+chunk, len(reply))]
+			src.Set(reply[:min(n+chunk, len(reply))])
 			tt.Advance(16 * time.Millisecond)
 			tt.Frame()
 			frames++

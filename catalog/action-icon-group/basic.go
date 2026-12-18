@@ -1,14 +1,13 @@
 package actionicongroup
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/overlay"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
-
-var lastAction = "nothing yet"
 
 var (
 	items = []action.ActionGroupItem{
@@ -23,21 +22,21 @@ var (
 	}
 )
 
-func Basic(c *ui.Context) {
-	tk := theme.TokensOf(c)
+func Basic() {
+	lastAction := ui.NewSignal("nothing yet")
+	tk := theme.TokensOf()
 	group := func(key string, p action.ActionIconGroupProps) {
 		p.Items, p.Menu, p.Size = items, menu, theme.Small
-		if k := action.ActionIconGroup(c.Key(key), p); k != "" {
-			lastAction = k
-		}
+		p.OnChoose = lastAction.Set
+		action.ActionIconGroup(p).Key(key)
 	}
-	ui.Column(c).Gap(16).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Gap(24).AlignItems(ui.Start).Children(func() {
+	ui.Column().Style(s.Gap(16), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Gap(24), s.Align(s.Start)).Children(func() {
 			group("filled", action.ActionIconGroupProps{})
 			group("outlined", action.ActionIconGroupProps{Variant: action.GroupOutlined, Shadow: true})
 			group("borderless", action.ActionIconGroupProps{Variant: action.GroupBorderless})
 			group("vertical", action.ActionIconGroupProps{Vertical: true})
 		})
-		ui.Text(c, "Last action: "+lastAction).TextColor(tk.TextSecondary)
+		ui.Textf("Last action: %s", lastAction).Style(s.TextColor(tk.TextSecondary))
 	})
 }

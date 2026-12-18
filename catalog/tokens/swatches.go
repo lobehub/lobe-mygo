@@ -2,28 +2,29 @@ package tokens
 
 import (
 	"fmt"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 var groups = []string{"Text", "Bg", "Fill", "Border", "Primary", "Error", "Warning", "Success", "Info"}
 
-func Swatches(c *ui.Context) {
-	tk := theme.TokensOf(c)
+func Swatches() {
+	tk := theme.TokensOf()
 	names := theme.ColorTokenNames()
-	ui.Scroll(c).AlignSelf(ui.Stretch).Grow(1).Children(func() {
-		ui.Column(c).Gap(24).Padding(4).Children(func() {
+	ui.ScrollView().Style(s.AlignSelf(s.Stretch), s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Gap(24), s.Padding(4)).Children(func() {
 			for _, group := range groups {
-				ui.Column(c).Gap(12).Children(func() {
-					ui.Text(c, group).FontSize(tk.FontSizeLG).FontWeight(600)
-					ui.Row(c).Wrap().Gap(12).Children(func() {
+				ui.Column().Style(s.Gap(12)).Children(func() {
+					ui.Text(group).Style(s.FontSize(tk.FontSizeLG), s.FontWeight(600))
+					ui.Row().Style(s.Wrap(true), s.Gap(12)).Children(func() {
 						for _, name := range names {
 							if strings.HasPrefix(name, group) {
 								color, _ := tk.Color(name)
-								swatch(c, tk, name, color)
+								swatch(tk, name, color)
 							}
 						}
 					})
@@ -33,17 +34,17 @@ func Swatches(c *ui.Context) {
 	})
 }
 
-func swatch(c *ui.Context, tk *theme.Tokens, name string, color ui.Color) {
-	ui.Row(c.Key(name)).Width(216).Gap(10).Children(func() {
-		ui.Box(c).Size(36, 36).Radius(tk.BorderRadiusSM).Background(color).Border(1, tk.FillBorder())
-		ui.Column(c).Gap(2).Children(func() {
-			ui.Text(c, name).FontSize(tk.FontSizeSM).FontWeight(500)
-			ui.Text(c, cssValue(color)).FontSize(tk.FontSizeSM).TextColor(tk.TextTertiary)
+func swatch(tk *theme.Tokens, name string, color s.Color) {
+	ui.Row().Key(name).Style(s.Width(216), s.Gap(10)).Children(func() {
+		ui.Box().Style(s.Width(36), s.Height(36), s.Radius(tk.BorderRadiusSM), s.Background(color), s.BorderWidth(1), s.BorderColor(tk.FillBorder()))
+		ui.Column().Style(s.Gap(2)).Children(func() {
+			ui.Text(name).Style(s.FontSize(tk.FontSizeSM), s.FontWeight(500))
+			ui.Text(cssValue(color)).Style(s.FontSize(tk.FontSizeSM), s.TextColor(tk.TextTertiary))
 		})
 	})
 }
 
-func cssValue(c ui.Color) string {
+func cssValue(c s.Color) string {
 	if c.A == 255 {
 		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 	}

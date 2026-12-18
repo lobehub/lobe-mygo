@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -11,10 +12,10 @@ import (
 
 func accordionTester(open map[string]bool, p AccordionProps) *ui.Tester {
 	p.Items = []AccordionItem{{Key: "a", Title: "Billing"}, {Key: "b", Title: "Security"}, {Key: "c", Title: "Members"}}
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Width(440).Padding(0, 20).Children(func() {
-			Accordion(c, open, p, func(key string) { ui.Text(c, "Panel "+key) })
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(style.Width(440), style.Padding(0, 20)).Children(func() {
+			Accordion(open, p, func(key string) { ui.Text("Panel " + key) })
 		})
 	}, 440, 400)
 }
@@ -99,10 +100,13 @@ func TestAccordionVariants(t *testing.T) {
 }
 
 func darkestIn(tt *ui.Tester, width int, r ui.Rect) float32 {
+	img := tt.Image()
+	scale := float32(img.Bounds().Dx()) / float32(width)
 	d := float32(1)
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			d = min(d, luminance(testkit.PixelAt(tt, width, x, y)))
+	for y := int(r.Y * scale); y < int((r.Y+r.H)*scale); y++ {
+		for x := int(r.X * scale); x < int((r.X+r.W)*scale); x++ {
+			px := img.RGBAAt(x, y)
+			d = min(d, luminance(style.RGB(px.R, px.G, px.B)))
 		}
 	}
 	return d
@@ -120,9 +124,13 @@ func TestAccordionContentFadesIn(t *testing.T) {
 	tt.Advance(time.Second)
 	tt.Frame()
 	tt.Click("Billing")
-	tt.Advance(50 * time.Millisecond)
-	tt.Frame()
-	if r, ok := tt.Find("Panel a"); !ok || darkestIn(tt, 440, r) < settled+0.1 {
-		t.Errorf("panel text 50 ms into opening is as dark as when open (%v): want it fading in", settled)
+	// Advance includes a 16 ms frame, so sample within the fade.
+	tt.Advance(34 * time.Millisecond)
+	r, ok := tt.Find("Panel a")
+	if !ok {
+		t.Fatal("panel text missing during opening")
+	}
+	if fading := darkestIn(tt, 440, r); fading < settled+0.1 || fading > luminance(theme.Light().BgLayout)-0.05 {
+		t.Errorf("panel text luminance during opening is %v, settled %v: want it fading in", fading, settled)
 	}
 }

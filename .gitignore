@@ -1,9 +1,1 @@
-node_modules/
-.ryugi/
-public/mygo/
-catalog/*/api.json
-.react-router/
-dist/
-react-router.config.mjs
-.wrangler/
-public/_headers
+.alma-snapshots

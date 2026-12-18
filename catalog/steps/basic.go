@@ -1,12 +1,11 @@
 package steps
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/nav"
 )
-
-var current = 1
 
 var setup = []nav.StepItem{
 	{Title: "Account", Description: "Sign in"},
@@ -15,17 +14,22 @@ var setup = []nav.StepItem{
 	{Title: "Done"},
 }
 
-func Basic(c *ui.Context) {
-	ui.Column(c).Gap(20).Width(560).Children(func() {
-		nav.Steps(c.Key("default"), nav.StepsProps{Items: setup, Current: current})
-		nav.Steps(c.Key("dot"), nav.StepsProps{Items: setup, Current: current, Dot: true})
-		ui.Row(c).Gap(8).Justify(ui.Center).Children(func() {
-			if action.Button(c, "Back", action.ButtonProps{}).Clicked() && current > 0 {
-				current--
-			}
-			if action.Button(c, "Next", action.ButtonProps{Variant: action.Primary}).Clicked() && current < len(setup) {
-				current++
-			}
+func Basic() {
+	current := ui.NewSignal(1)
+	ui.Column().Style(s.Gap(20), s.Width(560)).Children(func() {
+		nav.StepsValue(current.Get, nav.StepsProps{Items: setup}).Key("default")
+		nav.StepsValue(current.Get, nav.StepsProps{Items: setup, Dot: true}).Key("dot")
+		ui.Row().Style(s.Gap(8), s.Justify(s.Center)).Children(func() {
+			action.Button("Back", action.ButtonProps{}).OnClick(func() {
+				if step := current.Peek(); step > 0 {
+					current.Set(step - 1)
+				}
+			})
+			action.Button("Next", action.ButtonProps{Variant: action.Primary}).OnClick(func() {
+				if step := current.Peek(); step < len(setup) {
+					current.Set(step + 1)
+				}
+			})
 		})
 	})
 }

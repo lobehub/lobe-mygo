@@ -3,15 +3,16 @@ package display
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 func avatarTester(avatar string, p AvatarProps) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(10).Children(func() { Avatar(c, avatar, p).Label("avatar").Role(ui.RoleImage) })
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(10)).Children(func() { Avatar(avatar, p).Label("avatar").Role(ui.RoleImage) })
 	}, 200, 200)
 }
 
@@ -57,7 +58,7 @@ func TestAvatarTextShowsFirstTwoLetters(t *testing.T) {
 }
 
 func TestAvatarMarbleIsStableAndDiffersBySeed(t *testing.T) {
-	px := func(name string) ui.Color {
+	px := func(name string) s.Color {
 		return testkit.PixelAt(avatarTester(name, AvatarProps{}), 200, 10+24, 10+24)
 	}
 	if a, b := px("ada"), px("ada"); a != b {

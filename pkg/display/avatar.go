@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
@@ -37,52 +38,52 @@ type AvatarProps struct {
 	// Full shows all of the text in the AvatarText fallback, not only its first two letters.
 	Full bool
 	// Background fills the avatar, and the text takes the color that reads on it.
-	Background ui.Color
+	Background style.Color
 }
 
-var avatarPalette = []ui.Color{ui.Hex("#383838"), ui.Hex("#7858f9"), ui.Hex("#f8f7bf"), ui.Hex("#ffdd1f"), ui.Hex("#f88c13")}
+var avatarPalette = []style.Color{style.Hex("#383838"), style.Hex("#7858f9"), style.Hex("#f8f7bf"), style.Hex("#ffdd1f"), style.Hex("#f88c13")}
 
 // Avatar shows a user or an agent: an Image, an emoji, or a name drawn as the Fallback says.
-func Avatar(c *ui.Context, avatar string, p AvatarProps) ui.Element {
-	tk := theme.TokensOf(c)
+func Avatar(avatar string, p AvatarProps) ui.Element {
+	tk := theme.TokensOf()
 	size := p.Size
 	if size == 0 {
 		size = 48
 	}
-	root := ui.Row(c).Size(size, size).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Clip().Unselectable()
+	root := ui.Row().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center), style.Overflow(style.Clip)).Unselectable()
 	switch {
 	case p.Shape == AvatarCircle:
-		root.Radius(size / 2)
+		root.Style(style.Radius(size / 2))
 	case size < 24:
-		root.Radius(size * 0.33)
+		root.Style(style.Radius(size * 0.33))
 	default:
-		root.Radius(max(size/6, 2))
+		root.Style(style.Radius(max(size/6, 2)))
 	}
 	emoji := isEmoji(avatar)
 	bg := p.Background
-	if bg == (ui.Color{}) && !emoji {
+	if bg == (style.Color{}) && !emoji {
 		bg = tk.Border
 	}
-	root.Background(bg)
+	root.Style(style.Background(bg))
 
 	root.Children(func() {
 		switch {
 		case p.Image != nil:
-			ui.Image(c, p.Image).Fill().Fit(ui.Cover)
+			ui.Image(func() ui.ImageSource { return p.Image }).Fit(ui.Cover).Style(style.Width(style.Fill), style.Height(style.Fill))
 		case emoji:
 			scale := float32(0.8)
-			if p.Background != (ui.Color{}) {
+			if p.Background != (style.Color{}) {
 				scale *= 0.85
 			}
-			ui.Text(c, avatar).FontSize(size * scale).LineHeight(1).SingleLine()
+			ui.Text(avatar).Style(style.FontSize(size*scale), style.LineHeight(1), style.SingleLine(true))
 		case p.Fallback == AvatarText:
 			text := strings.ToUpper(avatar)
 			if !p.Full {
 				text = string([]rune(text)[:min(2, utf8.RuneCountInString(text))])
 			}
-			ui.Text(c, text).FontSize(size * 0.5).FontWeight(700).LineHeight(1).SingleLine().TextColor(readable(bg))
+			ui.Text(text).Style(style.FontSize(size*0.5), style.FontWeight(700), style.LineHeight(1), style.SingleLine(true), style.TextColor(readable(bg)))
 		default:
-			marble(c, avatar, size)
+			marble(avatar, size)
 		}
 	})
 	return root
@@ -93,22 +94,22 @@ func isEmoji(s string) bool {
 	return r >= 0x1F000 || unicode.Is(unicode.So, r)
 }
 
-func readable(bg ui.Color) ui.Color {
+func readable(bg style.Color) style.Color {
 	if luminance(bg) > 0.4 {
-		return ui.RGB(0, 0, 0)
+		return style.RGB(0, 0, 0)
 	}
-	return ui.RGB(255, 255, 255)
+	return style.RGB(255, 255, 255)
 }
 
-func luminance(c ui.Color) float32 {
+func luminance(c style.Color) float32 {
 	return (0.2126*float32(c.R) + 0.7152*float32(c.G) + 0.0722*float32(c.B)) / 255
 }
 
-func marble(c *ui.Context, seed string, size float32) {
+func marble(seed string, size float32) {
 	h := fnv.New32a()
 	h.Write([]byte(seed))
 	n := h.Sum32()
-	pick := func(i uint32) ui.Color { return avatarPalette[(n>>(i*3)+i)%uint32(len(avatarPalette))] }
+	pick := func(i uint32) style.Color { return avatarPalette[(n>>(i*3)+i)%uint32(len(avatarPalette))] }
 	unit := func(i uint32) float32 { return float32((n>>(i*4))&0xf)/15 - 0.5 }
 	base, a, b := pick(0), pick(1), pick(2)
 	if a == base {
@@ -118,9 +119,7 @@ func marble(c *ui.Context, seed string, size float32) {
 		b = avatarPalette[(n+2)%uint32(len(avatarPalette))]
 	}
 	blur := size * 7 / 80
-	ui.Box(c).Absolute().Fill().Background(base)
-	ui.Box(c).Absolute().Size(size*0.9, size*1.1).Radius(size * 0.45).Background(a).
-		Left(size * (0.35 + 0.3*unit(1))).Top(size * (-0.2 + 0.3*unit(2))).Rotate(180 * unit(3)).Blur(blur)
-	ui.Box(c).Absolute().Size(size*0.8, size*0.7).Radius(size * 0.35).Background(b).
-		Left(size * (-0.15 + 0.3*unit(4))).Top(size * (0.4 + 0.3*unit(5))).Rotate(180 * unit(6)).Blur(blur)
+	ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(base))
+	ui.Box().Style(style.Position(style.Absolute), style.Width(size*0.9), style.Height(size*1.1), style.Radius(size*0.45), style.Background(a), style.Left(size*(0.35+0.3*unit(1))), style.Top(size*(-0.2+0.3*unit(2)))).Style(style.Rotate(180 * unit(3))).Blur(blur)
+	ui.Box().Style(style.Position(style.Absolute), style.Width(size*0.8), style.Height(size*0.7), style.Radius(size*0.35), style.Background(b), style.Left(size*(-0.15+0.3*unit(4))), style.Top(size*(0.4+0.3*unit(5)))).Style(style.Rotate(180 * unit(6))).Blur(blur)
 }

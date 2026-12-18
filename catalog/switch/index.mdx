@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`choice.Switch` turns a `*bool` on and off. Give it a `Label` when no text names it. Press and hold to see the thumb stretch; it moves on `motion.SwitchThumb`.
+`choice.Switch` turns a shared `*ui.Signal[bool]` on and off. Give it a `Label` when no text names it. Press and hold to see the thumb stretch and move on `motion.SwitchThumb`.
 
 ## Basic Usage
 

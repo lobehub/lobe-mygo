@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import texts from './texts.go?raw';
 
-`feedback.Modal` shows content in a dialog while a `*bool` is true, and keeps the focus inside it. Cancel, the close button, Escape and a click on the backdrop close it. OK returns `true` and leaves `*open` alone, so the caller closes it once its action succeeds. The panel scales in on `motion.Modal`.
+`feedback.Modal` shows a focus-trapped dialog while its `*ui.Signal[bool]` is true. Cancel, the close button, Escape, and a click on the backdrop close it. OK calls `OnConfirm`, where the caller can set the open signal to false once its action succeeds. The panel scales in on `motion.Modal`.
 
 ## Basic Usage
 

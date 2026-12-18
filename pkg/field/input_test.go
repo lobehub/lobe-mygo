@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -14,13 +15,13 @@ const inputWidth = 320
 type inputHarness struct {
 	t     *testing.T
 	tt    *ui.Tester
-	value string
+	value *ui.Signal[string]
 }
 
 func newInputHarness(t *testing.T, p InputProps) *inputHarness {
-	h := &inputHarness{t: t}
-	h.tt = ui.NewTester(testkit.Centered(func(c *ui.Context) {
-		Input(c, &h.value, p).Label("Name")
+	h := &inputHarness{t: t, value: ui.NewSignal("")}
+	h.tt = ui.NewTester(testkit.Centered(func() {
+		Input(h.value, p).Label("Name")
 	}), inputWidth, 140)
 	return h
 }
@@ -34,9 +35,9 @@ func (h *inputHarness) field() ui.Rect {
 	return info.Bounds
 }
 
-func (h *inputHarness) px(x, y float32) ui.Color { return testkit.PixelAt(h.tt, inputWidth, x, y) }
+func (h *inputHarness) px(x, y float32) s.Color { return testkit.PixelAt(h.tt, inputWidth, x, y) }
 
-func (h *inputHarness) frame() (top, bottom float32, border ui.Color) {
+func (h *inputHarness) frame() (top, bottom float32, border s.Color) {
 	h.t.Helper()
 	f := h.field()
 	x := f.X + f.W/2
@@ -54,8 +55,8 @@ func (h *inputHarness) frame() (top, bottom float32, border ui.Color) {
 
 func (h *inputHarness) focus() {
 	f := h.field()
-	h.tt.ClickAt(f.X+f.W/2, f.Y+f.H/2)
-	h.tt.Move(0, 0)
+	h.tt.ClickAt(ui.Point{X: f.X + f.W/2, Y: f.Y + f.H/2})
+	h.tt.MoveTo(ui.Point{X: 0, Y: 0})
 	h.tt.Advance(time.Second)
 }
 
@@ -75,8 +76,8 @@ func TestInputTyping(t *testing.T) {
 	h := newInputHarness(t, InputProps{Placeholder: "Your name"})
 	h.focus()
 	h.tt.Type("Ada")
-	if h.value != "Ada" {
-		t.Errorf("value = %q, want Ada", h.value)
+	if h.value.Peek() != "Ada" {
+		t.Errorf("value = %q, want Ada", h.value.Peek())
 	}
 }
 
@@ -112,22 +113,59 @@ func TestInputFilledAndInvalid(t *testing.T) {
 	}
 }
 
+func TestInputRefreshesForExternalValueInvalidAndTheme(t *testing.T) {
+	var ctx *ui.Context
+	invalid := ui.NewSignal(false)
+	changes := 0
+	h := &inputHarness{t: t, value: ui.NewSignal("Ada")}
+	h.tt = ui.NewTester(testkit.Centered(func() {
+		ctx = ui.Current()
+		Input(h.value, InputProps{InvalidReader: invalid, OnChange: func(string) { changes++ }}).Label("Name")
+	}), inputWidth, 140)
+	border := func(want s.Color) {
+		t.Helper()
+		h.tt.Advance(time.Second)
+		if _, _, got := h.frame(); !testkit.Near(got, want) {
+			t.Errorf("border = %+v, want %+v", got, want)
+		}
+	}
+	border(theme.Light().BorderSecondary)
+	h.value.Set("Grace")
+	invalid.Set(true)
+	border(theme.Light().Error)
+	if info, _ := h.tt.AccessByRole(ui.RoleTextField, "Name"); info.Value != "Grace" {
+		t.Errorf("input value = %q, want Grace", info.Value)
+	}
+	if changes != 0 {
+		t.Errorf("external assignment called OnChange %d times", changes)
+	}
+	ctx.SetTheme(theme.Default().Theme(true))
+	border(theme.Dark().Error)
+	invalid.Set(false)
+	border(theme.Dark().BorderSecondary)
+	ctx.SetTheme(theme.Default().Theme(false))
+	border(theme.Light().BorderSecondary)
+	if info, _ := h.tt.AccessByRole(ui.RoleTextField, "Name"); info.Value != "Grace" {
+		t.Errorf("input value after theme changes = %q, want Grace", info.Value)
+	}
+}
+
 func TestTextAreaGrowsWithLines(t *testing.T) {
-	value := ""
-	tt := ui.NewTester(testkit.Centered(func(c *ui.Context) {
-		TextArea(c, &value, TextAreaProps{MinRows: 2, MaxRows: 6}).Label("Notes")
+	value := ui.NewSignal("")
+	tt := ui.NewTester(testkit.Centered(func() {
+		TextArea(value, TextAreaProps{MinRows: 2, MaxRows: 6}).Label("Notes")
 	}), inputWidth, 300)
 	info, ok := tt.AccessByRole(ui.RoleTextField, "Notes")
 	if !ok {
 		t.Fatal("no text field named Notes")
 	}
 	before := info.Bounds.H
-	tt.ClickAt(info.Bounds.X+10, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + 10, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Type("one\ntwo\nthree\nfour")
 	tt.Advance(time.Second)
 	after, _ := tt.AccessByRole(ui.RoleTextField, "Notes")
-	if value != "one\ntwo\nthree\nfour" {
-		t.Errorf("value = %q", value)
+	if value.Peek() != "one\ntwo\nthree\nfour" {
+		t.Errorf("value = %q", value.Peek())
 	}
 	if after.Bounds.H <= before {
 		t.Errorf("textarea stayed %v tall after four lines (was %v)", after.Bounds.H, before)

@@ -8,10 +8,10 @@ Lobe MyGo brings the [Lobe UI](https://ui.lobehub.com) design language to deskto
 ## Install
 
 ```bash
-go get github.com/lobehub/lobe-mygo
+go get github.com/lobehub/lobe-mygo/pkg/action
 ```
 
-Lobe MyGo needs Go 1.27 or later.
+Lobe MyGo needs Go 1.27.3 or later and builds on MyGo 1.0 beta.
 
 ## Your first window
 
@@ -23,20 +23,20 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var count int
-
-func view(c *ui.Context) {
-	theme.Apply(c)
-	ui.Column(c).Fill().Center().Gap(12).Background(theme.TokensOf(c).BgContainer).Children(func() {
-		if action.Button(c, "Hello Lobe", action.ButtonProps{Variant: action.Primary}).Clicked() {
-			count++
-		}
-		ui.Text(c, fmt.Sprintf("Clicked %d times", count))
+func view() {
+	theme.Apply()
+	count := ui.NewSignal(0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Children(func() {
+		action.Button("Hello Lobe", action.ButtonProps{Variant: action.Primary}).OnClick(func() {
+			count.Set(count.Peek() + 1)
+		})
+		ui.Text(func() string { return fmt.Sprintf("Clicked %d times", count.Get()) })
 	})
 }
 
@@ -50,7 +50,29 @@ func main() {
 }
 ```
 
-The view is a function MyGo calls for every frame, and the state is your own variables. Call `theme.Apply(c)` at the top of each view: it picks the light or dark theme from the system, and `theme.TokensOf(c)` gives you the matching design tokens.
+MyGo builds the view when it mounts. The click handler updates `count`, and the text binding reads `count.Get()` so it refreshes when the count changes. Call `theme.Apply()` at the top of the window view to follow the system's light or dark appearance. `theme.TokensOf()` gives you the matching design tokens.
+
+## Controlled components
+
+Pass a signal to an input or switch when the app owns its value. User interactions update that signal, and the app can use `Set` to update the mounted control.
+
+```go
+import (
+	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/action"
+	"github.com/lobehub/lobe-mygo/pkg/field"
+)
+
+func NameEditor() {
+	name := ui.NewSignal("Ada")
+	ui.Column().Children(func() {
+		field.Input(name, field.InputProps{})
+		action.Button("Reset name", action.ButtonProps{}).OnClick(func() {
+			name.Set("Ada")
+		})
+	})
+}
+```
 
 ## Packages
 

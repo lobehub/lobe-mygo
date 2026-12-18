@@ -7,15 +7,14 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/overlay"
 )
 
-var moreOpen bool
-
+var moreOpen = ui.NewSignal(false)
 var moreItems = []overlay.MenuItem{
 	{Key: "copy-link", Label: "Copy link", Icon: lucide.Link()},
 	{Key: "search", Label: "Find in page", Icon: lucide.Search(), Hotkey: "mod+f"},
 }
 
-func ActionIconTrigger(c *ui.Context) {
-	overlay.DropdownMenu(c, &moreOpen, overlay.DropdownMenuProps{Items: moreItems}, func(t ui.Element) {
-		action.StyleActionIcon(c, t, lucide.Ellipsis(), action.ActionIconProps{Active: moreOpen}).Label("More")
+func ActionIconTrigger() {
+	overlay.DropdownMenu(moreOpen, overlay.DropdownMenuProps{Items: moreItems}, func(t ui.Element) {
+		action.StyleActionIcon(t, lucide.Ellipsis(), action.ActionIconProps{Active: moreOpen.Peek()}).Label("More")
 	})
 }

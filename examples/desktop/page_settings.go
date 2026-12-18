@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/examples/desktop/locales"
 	"github.com/lobehub/lobe-mygo/pkg/choice"
@@ -21,13 +22,13 @@ func languages(m locales.Messages) []field.SelectOption {
 	return options
 }
 
-func settingsPage(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	m := tr(c)
+func settingsPage() {
+	tk := theme.TokensOf()
+	m := tr()
 	f := state.settings
-	ui.Column(c).AlignItems(ui.Center).Padding(24, 24, 128, 24).Children(func() {
-		ui.Column(c).Width(1024).MaxWidthPercent(100).Children(func() {
-			form.View(c, f, form.Props[settings]{
+	ui.Column().Style(style.Align(style.Center), style.Padding(24, 24, 128, 24)).Children(func() {
+		ui.Column().Style(style.Width(1024), style.MaxWidth(style.Percent(100))).Children(func() {
+			form.View(f, form.Props[settings]{
 				Variant:             form.Filled,
 				ItemMinWidth:        240,
 				ItemMinWidthPercent: 34,
@@ -35,19 +36,21 @@ func settingsPage(c *ui.Context) {
 				ChangeDebounce:      300 * time.Millisecond,
 				OnValuesChange:      saveSettings,
 			}, func() {
-				form.Group(c, f, form.GroupProps{Title: m.SettingsProfile(), Fixed: true, Extra: autoSaveHint(c, tk)}, func() {
-					form.Field(c, f, form.FieldProps{Name: "name", Label: m.SettingsDisplayName(), Desc: m.SettingsDisplayNameDesc(), Required: true, Value: f.Values.Name}, func() {
-						fill(c, func() {
-							field.Input(c, &f.Values.Name, field.InputProps{Invalid: f.Error("name") != ""}).Label(m.SettingsDisplayName())
+				form.Group(f, form.GroupProps{Title: m.SettingsProfile(), Fixed: true, Extra: autoSaveHint(tk)}, func() {
+					form.Field(f, form.FieldProps{Name: "name", Label: m.SettingsDisplayName(), Desc: m.SettingsDisplayNameDesc(), Required: true, Value: func() any { return f.Values.Name }}, func() {
+						fill(func() {
+							field.Input(form.BindValue(f, "name", &f.Values.Name), field.InputProps{InvalidReader: f.Invalid("name")}).Label(m.SettingsDisplayName())
 						})
 					})
-					form.Field(c, f, form.FieldProps{Name: "language", Label: m.SettingsLanguage(), Desc: m.SettingsLanguageDesc(), Value: f.Values.Language}, func() {
-						fill(c, func() { field.Select(c, &f.Values.Language, field.SelectProps{Options: languages(m)}) })
+					form.Field(f, form.FieldProps{Name: "language", Label: m.SettingsLanguage(), Desc: m.SettingsLanguageDesc(), Value: func() any { return f.Values.Language }}, func() {
+						fill(func() {
+							field.Select(form.BindValue(f, "language", &f.Values.Language), field.SelectProps{Options: languages(m)}).Label(m.SettingsLanguage())
+						})
 					})
 				})
-				form.Group(c, f, form.GroupProps{Title: m.SettingsNotifications(), Fixed: true, Extra: autoSaveHint(c, tk)}, func() {
-					form.Field(c, f, form.FieldProps{Name: "notify", Label: m.SettingsDesktopNotifications(), Desc: m.SettingsDesktopNotificationsDesc(), Value: f.Values.Notify}, func() {
-						choice.Switch(c, &f.Values.Notify, choice.SwitchProps{}).Label(m.SettingsDesktopNotifications())
+				form.Group(f, form.GroupProps{Title: m.SettingsNotifications(), Fixed: true, Extra: autoSaveHint(tk)}, func() {
+					form.Field(f, form.FieldProps{Name: "notify", Label: m.SettingsDesktopNotifications(), Desc: m.SettingsDesktopNotificationsDesc(), Value: func() any { return f.Values.Notify }}, func() {
+						choice.Switch(form.BindValue(f, "notify", &f.Values.Notify), choice.SwitchProps{}).Label(m.SettingsDesktopNotifications())
 					})
 				})
 			})
@@ -57,8 +60,8 @@ func settingsPage(c *ui.Context) {
 
 // field.Input and field.Select return their inner element, so the column is what stretches the
 // field to the width of the form's control column.
-func fill(c *ui.Context, control func()) {
-	ui.Column(c).AlignSelf(ui.Stretch).AlignItems(ui.Stretch).Children(control)
+func fill(control func()) {
+	ui.Column().Style(style.AlignSelf(style.Stretch), style.Align(style.Stretch)).Children(control)
 }
 
 func saveSettings(s settings) {
@@ -70,21 +73,20 @@ func saveSettings(s settings) {
 		return
 	}
 	state.prefs = s
-	state.savedAt = time.Now()
+	state.saved.Set(true)
 }
 
-func settingsTitle(c *ui.Context) {
-	ui.Text(c, tr(c).SettingsGeneral()).FontWeight(500).PaddingX(4)
+func settingsTitle() {
+	ui.Text(tr().SettingsGeneral()).Style(style.FontWeight(500), style.Padding(0, 4, 0, 4))
 }
 
-func autoSaveHint(c *ui.Context, tk *theme.Tokens) func() {
+func autoSaveHint(tk *theme.Tokens) func() {
 	return func() {
-		if state.savedAt.IsZero() {
-			return
-		}
-		ui.Row(c).Gap(4).AlignItems(ui.Center).FontSize(12).TextColor(tk.TextDescription).Children(func() {
-			ui.Icon(c, lucide.CircleCheck()).FontSize(12)
-			ui.Text(c, tr(c).SettingsSaved())
+		ui.Show(state.saved.Get, func() {
+			ui.Row().Style(style.Gap(4), style.Align(style.Center), style.FontSize(12), style.TextColor(tk.TextDescription)).Children(func() {
+				ui.Icon(lucide.CircleCheck()).Style(style.FontSize(12))
+				ui.Text(tr().SettingsSaved())
+			})
 		})
 	}
 }

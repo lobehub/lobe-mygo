@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import vertical from './vertical.go?raw';
 
-`choice.Radio` chooses its value into the pointer it shares with the other radios of the choice. Build them in a `RadioGroup`: Tab stops at the chosen radio and the arrows choose among them.
+`choice.Radio` writes its value to the `*ui.Signal[T]` it shares with the other radios. Build them in a `RadioGroup`. Tab stops at the chosen radio and the arrow keys move the selection.
 
 ## Basic Usage
 

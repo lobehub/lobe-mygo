@@ -1,17 +1,18 @@
 package testkit
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-func Over(dst, src ui.Color) ui.Color {
+func Over(dst, src style.Color) style.Color {
 	a := float32(src.A) / 255
 	ch := func(d, s uint8) uint8 { return uint8(float32(s)*a + float32(d)*(1-a) + 0.5) }
-	return ui.RGB(ch(dst.R, src.R), ch(dst.G, src.G), ch(dst.B, src.B))
+	return style.RGB(ch(dst.R, src.R), ch(dst.G, src.G), ch(dst.B, src.B))
 }
 
-func Near(a, b ui.Color) bool {
+func Near(a, b style.Color) bool {
 	d := func(x, y uint8) int {
 		if x > y {
 			return int(x - y)
@@ -21,21 +22,21 @@ func Near(a, b ui.Color) bool {
 	return d(a.R, b.R) <= 2 && d(a.G, b.G) <= 2 && d(a.B, b.B) <= 2
 }
 
-func PixelAt(tt *ui.Tester, width int, x, y float32) ui.Color {
+func PixelAt(tt *ui.Tester, width int, x, y float32) style.Color {
 	img := tt.Image()
 	scale := float32(img.Bounds().Dx()) / float32(width)
 	px := img.RGBAAt(int(x*scale), int(y*scale))
-	return ui.RGB(px.R, px.G, px.B)
+	return style.RGB(px.R, px.G, px.B)
 }
 
-func Centered(view func(c *ui.Context)) func(c *ui.Context) {
-	return func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Fill().Center().Padding(20).Children(func() { view(c) })
+func Centered(view func()) func() {
+	return func() {
+		theme.Apply()
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Padding(20)).Children(view)
 	}
 }
 
-func Ink(tt *ui.Tester, width int, r ui.Rect, bg ui.Color) ui.Color {
+func Ink(tt *ui.Tester, width int, r ui.Rect, bg style.Color) style.Color {
 	img := tt.Image()
 	scale := float32(img.Bounds().Dx()) / float32(width)
 	best, far := bg, -1
@@ -44,7 +45,7 @@ func Ink(tt *ui.Tester, width int, r ui.Rect, bg ui.Color) ui.Color {
 			px := img.RGBAAt(x, y)
 			d := absDiff(px.R, bg.R) + absDiff(px.G, bg.G) + absDiff(px.B, bg.B)
 			if d > far {
-				best, far = ui.RGB(px.R, px.G, px.B), d
+				best, far = style.RGB(px.R, px.G, px.B), d
 			}
 		}
 	}

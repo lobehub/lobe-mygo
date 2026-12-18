@@ -3,6 +3,7 @@ package code
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -13,7 +14,7 @@ import (
 // functions in geekblue and comments in quaternary text, in italics.
 func Theme(tk *theme.Tokens) *editor.Theme {
 	ct := &editor.Theme{Background: tk.BgContainer, Text: tk.Text}
-	set := func(k editor.TokenKind, col ui.Color) { ct.Tokens[k] = editor.TokenStyle{Color: col} }
+	set := func(k editor.TokenKind, col s.Color) { ct.Tokens[k] = editor.TokenStyle{Color: col} }
 	for _, k := range []editor.TokenKind{editor.TokenText, editor.TokenVariable, editor.TokenEscape} {
 		set(k, tk.Text)
 	}
@@ -55,13 +56,13 @@ func Spans(ct *editor.Theme, lang, src string) []ui.Span {
 			for _, t := range toks {
 				end := min(t.End, len(line))
 				if end > start {
-					spans = append(spans, ui.Span{Text: line[start:end], Color: ct.TokenColor(t.Kind), Italic: ct.Tokens[t.Kind].Italic})
+					spans = append(spans, ui.Span{Text: line[start:end], Style: s.Of(s.TextColor(ct.TokenColor(t.Kind)), s.Italic(ct.Tokens[t.Kind].Italic))})
 				}
 				start = end
 			}
 		}
 		if start < len(line) {
-			spans = append(spans, ui.Span{Text: line[start:], Color: ct.Text})
+			spans = append(spans, ui.Span{Text: line[start:], Style: s.TextColor(ct.Text)})
 		}
 	}
 	return spans

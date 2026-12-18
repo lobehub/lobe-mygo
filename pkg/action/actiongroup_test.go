@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
@@ -18,11 +19,19 @@ func groupTester(p ActionIconGroupProps, got *[]string) *ui.Tester {
 		{Key: "delete", Icon: lucide.Trash(), Label: "Delete", Danger: true},
 	}
 	p.Menu = []overlay.MenuItem{{Key: "share", Label: "Share"}, {Key: "export", Label: "Export"}}
-	return ui.NewTester(testkit.Centered(func(c *ui.Context) {
-		if k := ActionIconGroup(c, p); k != "" {
-			*got = append(*got, k)
-		}
+	return ui.NewTester(testkit.Centered(func() {
+		p.OnChoose = func(k string) { *got = append(*got, k) }
+		ActionIconGroup(p)
 	}), 400, 300)
+}
+
+func TestActionIconGroupGlassFollowsTransparencyPreference(t *testing.T) {
+	testkit.CheckGlass(t, theme.Light().BgLayout, func() {
+		ActionIconGroup(ActionIconGroupProps{
+			Glass: true,
+			Items: []ActionGroupItem{{Key: "copy", Icon: lucide.Copy(), Label: "Copy"}},
+		}).Style(s.Width(160), s.Height(56), s.AlignSelf(s.Center))
+	})
 }
 
 func TestActionIconGroupItemsAndMenu(t *testing.T) {
@@ -33,13 +42,13 @@ func TestActionIconGroupItemsAndMenu(t *testing.T) {
 	if !ok || copyB.Bounds.W != 24 || edit.Bounds.X != copyB.Bounds.X+24 || edit.Bounds.Y != copyB.Bounds.Y {
 		t.Fatalf("copy %v edit %v: want 24 DIP icons side by side", copyB.Bounds, edit.Bounds)
 	}
-	tt.ClickAt(edit.Bounds.X+12, edit.Bounds.Y+12)
+	tt.ClickAt(ui.Point{X: edit.Bounds.X + 12, Y: edit.Bounds.Y + 12})
 	tt.Frame()
 	more, ok := tt.AccessByRole(ui.RoleMenuButton, "More")
 	if !ok {
 		t.Fatal("no More button for the menu")
 	}
-	tt.ClickAt(more.Bounds.X+12, more.Bounds.Y+12)
+	tt.ClickAt(ui.Point{X: more.Bounds.X + 12, Y: more.Bounds.Y + 12})
 	tt.Advance(time.Second)
 	tt.Click("Export")
 	tt.Advance(time.Second)
@@ -62,7 +71,7 @@ func TestActionIconGroupSurfaceAndVertical(t *testing.T) {
 	if edit.Bounds.Y != copyB.Bounds.Y+24 || edit.Bounds.X != copyB.Bounds.X {
 		t.Errorf("vertical: copy %v edit %v", copyB.Bounds, edit.Bounds)
 	}
-	tt.ClickAt(edit.Bounds.X+12, edit.Bounds.Y+12)
+	tt.ClickAt(ui.Point{X: edit.Bounds.X + 12, Y: edit.Bounds.Y + 12})
 	tt.Frame()
 	if len(got) != 0 {
 		t.Errorf("a disabled group returned %q", got)

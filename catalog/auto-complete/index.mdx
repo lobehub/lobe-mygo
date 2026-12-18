@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`field.AutoComplete` shows the options whose value or label holds what was typed; clicking the field or Down shows them all. The arrows move among them and Enter or a click writes the one chosen into the field.
+`field.AutoComplete` filters options by the text in its `*ui.Signal[string]`. Clicking the field or pressing Down shows all options. The arrow keys move among them, and Enter or a click writes the chosen value to the signal.
 
 ## Basic Usage
 

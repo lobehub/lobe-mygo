@@ -3,6 +3,7 @@ package main
 import (
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/examples/desktop/locales"
 	"github.com/lobehub/lobe-mygo/pkg/display"
@@ -41,90 +42,86 @@ func dayPeriod(hour int) string {
 
 var homeViews = []text{locales.Messages.HomeMine, locales.Messages.HomeTeam}
 
-func homeTabs(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+func homeTabs() {
+	tk := theme.TokensOf()
+	ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 		for i, view := range homeViews {
-			label := view(tr(c))
+			label := view(tr())
 			active := state.homeTab == i
-			b := ui.ButtonBase(c.Key(i)).Role(ui.RoleTab).AccessSelected(active).Label(label).
-				Padding(4, 8).Cursor(ui.CursorPointer)
+			b := ui.ButtonBase().Key(i).Role(ui.RoleTab).AccessSelected(active).Label(label).
+				Style(s.Padding(4, 8), s.Cursor(s.CursorPointer))
 			color, weight := tk.TextTertiary, 400
 			switch {
 			case active:
 				color, weight = tk.Text, 600
-			case b.Hovered():
-				color = tk.TextSecondary
 			}
 			b.Children(func() {
-				ui.Text(c, label).FontSize(14).LineHeight(22.0 / 14).FontWeight(weight).TextColor(color)
+				ui.Text(label).Style(s.FontSize(14), s.LineHeight(22.0/14), s.FontWeight(s.Weight(weight)), s.TextColor(color))
 				if active {
-					ui.Box(c).Absolute().Bottom(-2).Left(0).Right(0).Children(func() {
-						ui.Box(c).Size(4, 4).Radius(2).Background(tk.Text).AlignSelf(ui.Center)
-					}).Column().AlignItems(ui.Center)
+					ui.Box().Style(s.Position(s.Absolute), s.Bottom(-2), s.Left(0), s.Right(0), s.Direction(s.Vertical), s.Align(s.Center)).Children(func() {
+						ui.Box().Style(s.Width(4), s.Height(4), s.Radius(2), s.Background(tk.Text), s.AlignSelf(s.Center))
+					})
 				}
 			})
-			if b.Clicked() {
+			b.OnClick(func() {
 				state.homeTab = i
-			}
+				state.update()
+			})
 		}
 	})
 }
 
-func homePage(c *ui.Context) {
-	m := tr(c)
+func homePage() {
+	c := ui.Current()
+	m := tr()
 	title, items := m.HomeRecent(), recentItems
 	if state.homeTab == 1 {
 		title, items = m.HomeShared(), teamItems
 	}
-	ui.Column(c).AlignItems(ui.Center).Padding(50, 24, 24, 24).Children(func() {
-		ui.Column(c).Width(760).MaxWidthPercent(100).Children(func() {
-			ui.Text(c, m.HomeGreeting(dayPeriod(c.Now().Hour()), state.prefs.Name)).
-				FontSize(22).LineHeight(1.4).LetterSpacing(-0.22).FontWeight(600).Margin(0, 0, 24, 0)
-			composer(c)
-			ui.Column(c).Margin(24, 0, 0, 0).Gap(32).Children(func() {
-				itemList(c, title, items)
+	ui.Column().Style(s.Align(s.Center), s.Padding(50, 24, 24, 24)).Children(func() {
+		ui.Column().Style(s.Width(760), s.MaxWidth(s.Percent(100))).Children(func() {
+			ui.Text(m.HomeGreeting(dayPeriod(c.Now().Hour()), state.prefs.Name)).
+				Style(s.FontSize(22), s.LineHeight(1.4), s.LetterSpacing(-0.22), s.FontWeight(600), s.Margin(0, 0, 24, 0))
+			composer()
+			ui.Column().Style(s.Margin(24, 0, 0, 0), s.Gap(32)).Children(func() {
+				itemList(title, items)
 			})
 		})
 	})
 }
 
-func itemList(c *ui.Context, title string, items []recentItem) {
-	tk := theme.TokensOf(c)
-	ui.Column(c).Gap(12).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(12).LineHeight(18.0 / 12).FontWeight(600).LetterSpacing(0.48).TextColor(tk.TextSecondary)
-			ui.Row(c).MinWidth(20).Height(18).PaddingX(5).Radius(5).Background(tk.FillTertiary).Center().Children(func() {
-				ui.Text(c, strconv.Itoa(len(items))).FontSize(12).LineHeight(1).FontWeight(500).
-					FontFeatures("tnum").TextColor(tk.TextTertiary)
+func itemList(title string, items []recentItem) {
+	tk := theme.TokensOf()
+	ui.Column().Style(s.Gap(12)).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(title).Style(s.FontSize(12), s.LineHeight(18.0/12), s.FontWeight(600), s.LetterSpacing(0.48), s.TextColor(tk.TextSecondary))
+			ui.Row().Style(s.MinWidth(20), s.Height(18), s.Padding(0, 5, 0, 5), s.Radius(5), s.Background(tk.FillTertiary), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text(strconv.Itoa(len(items))).Style(s.FontSize(12), s.LineHeight(1), s.FontWeight(500), s.FontFeatures("tnum"), s.TextColor(tk.TextTertiary))
 			})
 		})
-		ui.Column(c).Gap(4).Children(func() {
+		ui.Column().Style(s.Gap(4)).Children(func() {
 			for i, it := range items {
-				itemRow(c.Key(i), tk, it)
+				itemRow(tk, it).Key(i)
 			}
 		})
 	})
 }
 
-func itemRow(c *ui.Context, tk *theme.Tokens, it recentItem) {
-	row := ui.ButtonBase(c).Label(it.title).Row().Gap(12).Padding(9, 10).Margin(0, -10).Radius(tk.BorderRadiusLG).
-		AlignItems(ui.Start).Justify(ui.Start).Cursor(ui.CursorPointer)
-	if row.Hovered() {
-		row.Background(tk.FillQuaternary)
-	}
+func itemRow(tk *theme.Tokens, it recentItem) ui.Element {
+	row := ui.ButtonBase().Label(it.title).Style(s.Direction(s.Horizontal), s.Gap(12), s.Padding(9, 10), s.Margin(0, -10), s.Radius(tk.BorderRadiusLG), s.Align(s.Start), s.Justify(s.Start), s.Cursor(s.CursorPointer))
+	row.Style(s.Hover(s.Background(tk.FillQuaternary)))
 	row.Children(func() {
-		ui.Box(c).PaddingY(3).Shrink(0).Children(func() {
-			display.Avatar(c, it.owner, display.AvatarProps{Size: 22, Shape: display.AvatarSquare}).Margin(1, 0, 0, 0)
+		ui.Box().Style(s.Padding(3, 0, 3, 0), s.NoShrink(true)).Children(func() {
+			display.Avatar(it.owner, display.AvatarProps{Size: 22, Shape: display.AvatarSquare}).Style(s.Margin(1, 0, 0, 0))
 		})
-		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, it.title).FontSize(15).LineHeight(22.0 / 15).FontWeight(500).TextColor(tk.Text).SingleLine()
-			ui.Text(c, it.preview).FontSize(13).LineHeight(20.0 / 13).TextColor(tk.TextTertiary).SingleLine()
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Text(it.title).Style(s.FontSize(15), s.LineHeight(22.0/15), s.FontWeight(500), s.TextColor(tk.Text), s.SingleLine(true))
+			ui.Text(it.preview).Style(s.FontSize(13), s.LineHeight(20.0/13), s.TextColor(tk.TextTertiary), s.SingleLine(true))
 		})
-		ui.Text(c, it.date).FontSize(12).LineHeight(18.0 / 12).TextColor(tk.TextTertiary).MinWidth(56).
-			TextAlign(ui.End).Shrink(0)
+		ui.Text(it.date).Style(s.FontSize(12), s.LineHeight(18.0/12), s.TextColor(tk.TextTertiary), s.MinWidth(56), s.TextAlign(s.End), s.NoShrink(true))
 	})
-	if row.Clicked() {
+	row.OnClick(func() {
 		state.navigate(pageRoute(it.title))
-	}
+	})
+	return row
 }

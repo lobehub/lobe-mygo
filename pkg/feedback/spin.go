@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
@@ -25,73 +26,87 @@ type SpinProps struct {
 	Size theme.Size
 	// CustomSize, if set, is the indicator's size in DIPs instead.
 	CustomSize float32
-	// Percent, if set, shows a ring filled that far, from 0 to 100, instead of the loader.
+	// Percent, if set, shows a ring filled to a fixed value from 0 to 100 instead of the loader.
 	Percent *float32
+	// PercentFunc follows a changing percent and takes precedence over Percent.
+	PercentFunc func() float32
 	// Tip shows under the indicator over content.
 	Tip string
-	// Spinning, if set, shows the indicator only while true; content shows either way.
+	// Spinning sets whether the indicator is visible for a fixed value; content shows either way.
 	Spinning *bool
+	// SpinningFunc follows a changing value and takes precedence over Spinning.
+	SpinningFunc func() bool
 }
 
 // Spin shows that something is loading: an indicator alone, or over what content builds, dimmed.
-func Spin(c *ui.Context, p SpinProps, content func()) ui.Element {
-	tk := theme.TokensOf(c)
+func Spin(p SpinProps, content func()) ui.Element {
+	tk := theme.TokensOf()
 	size := map[theme.Size]float32{theme.Small: 14, theme.Middle: 20, theme.Large: 32}[p.Size]
 	if p.CustomSize > 0 {
 		size = p.CustomSize
 	}
-	spinning := p.Spinning == nil || *p.Spinning
-	if content == nil {
-		root := ui.Row(c).AlignItems(ui.Center).TextColor(tk.TextSecondary).Role(ui.RoleStatus).AlignSelf(ui.Start).Shrink(0)
-		if spinning {
-			root.Children(func() { spinGlyph(c, tk, p, size) })
-		}
-		return root
+	spinning := p.SpinningFunc
+	if spinning == nil {
+		shown := p.Spinning == nil || *p.Spinning
+		spinning = func() bool { return shown }
 	}
-	root := ui.Box(c)
+	if content == nil {
+		root := ui.Row().Style(style.Align(style.Center), style.TextColor(tk.TextSecondary), style.AlignSelf(style.Start), style.NoShrink(true)).Role(ui.RoleStatus)
+		return root.Children(func() { ui.Show(spinning, func() { spinGlyph(tk, p, size) }) })
+	}
+	root := ui.Box()
 	root.Children(func() {
 		content()
-		if !spinning {
-			return
-		}
-		ui.Column(c).Absolute().Fill().Gap(8).Center().Background(tk.BgContainer.Alpha(0.7)).TextColor(tk.TextSecondary).
-			Role(ui.RoleStatus).Children(func() {
-			spinGlyph(c, tk, p, size)
-			if p.Tip != "" {
-				ui.Text(c, p.Tip).FontSize(tk.FontSizeSM)
-			}
+		ui.Show(spinning, func() {
+			ui.Column().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Gap(8), style.Align(style.Center), style.Justify(style.Center), style.Background(tk.BgContainer.Alpha(0.7)), style.TextColor(tk.TextSecondary)).
+				Role(ui.RoleStatus).Children(func() {
+				spinGlyph(tk, p, size)
+				if p.Tip != "" {
+					ui.Text(p.Tip).Style(style.FontSize(tk.FontSizeSM))
+				}
+			})
 		})
 	})
 	return root
 }
 
-func spinGlyph(c *ui.Context, tk *theme.Tokens, p SpinProps, size float32) {
+func spinGlyph(tk *theme.Tokens, p SpinProps, size float32) {
 	switch {
 	case p.Variant == SpinNetwork:
-		networkGlyph(c, tk, size)
-	case p.Percent != nil:
-		percentRing(c, tk, *p.Percent, size)
+		networkGlyph(tk, size)
+	case p.PercentFunc != nil || p.Percent != nil:
+		percentRing(tk, p, size)
 	default:
-		icon := ui.Icon(c, lucide.LoaderCircle()).FontSize(size)
-		icon.Rotate(icon.Loop("spin", time.Second, ui.Linear) * 360)
+		icon := ui.Icon(lucide.LoaderCircle()).Style(style.FontSize(size))
+		phase := ui.Loop(time.Second, ui.Linear)
+		icon.Style(style.Rotate(func() float32 { return 360 * phase.Get() }))
 	}
 }
 
-func percentRing(c *ui.Context, tk *theme.Tokens, percent, size float32) {
-	frac := min(max(percent, 0), 100) / 100
+func percentRing(tk *theme.Tokens, p SpinProps, size float32) {
 	track, fill := tk.FillTertiary, tk.Primary
-	ui.Box(c).Size(size, size).Shrink(0).Draw(func(pt *ui.Painter, r ui.Rect) {
+	ring := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true))
+	fraction := float32(0)
+	if p.PercentFunc != nil {
+		ui.Watch(func() float32 { return min(max(p.PercentFunc(), 0), 100) / 100 }, func(v, _ float32) {
+			fraction = v
+			ring.Repaint()
+		})
+	} else {
+		fraction = min(max(*p.Percent, 0), 100) / 100
+	}
+	ring.Draw(func(pt *ui.Painter, r ui.Rect) {
 		k := r.W / 24
 		cx, cy, rad := r.X+12*k, r.Y+12*k, 9*k
 		var ring ui.Path
 		pt.StrokePath(ring.Circle(cx, cy, rad), 2.5*k, track)
-		if frac <= 0 {
+		if fraction <= 0 {
 			return
 		}
 		var arc ui.Path
-		steps := max(2, int(96*frac))
+		steps := max(2, int(96*fraction))
 		for i := 0; i <= steps; i++ {
-			a := float64(frac) * 2 * math.Pi * float64(i) / float64(steps)
+			a := float64(fraction) * 2 * math.Pi * float64(i) / float64(steps)
 			x, y := cx+rad*float32(math.Sin(a)), cy-rad*float32(math.Cos(a))
 			if i == 0 {
 				arc.MoveTo(x, y)
@@ -105,11 +120,12 @@ func percentRing(c *ui.Context, tk *theme.Tokens, percent, size float32) {
 
 const networkPeriod = 20 * time.Second
 
-func networkGlyph(c *ui.Context, tk *theme.Tokens, size float32) {
-	box := ui.Box(c).Size(size, size).Shrink(0)
-	t := float64(box.Loop("network", networkPeriod, ui.Linear)) * networkPeriod.Seconds()
+func networkGlyph(tk *theme.Tokens, size float32) {
+	box := ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true))
 	color := tk.TextSecondary
 	box.Draw(func(pt *ui.Painter, r ui.Rect) {
+		pt.RepaintNext()
+		t := math.Mod(float64(pt.Now().UnixNano())/float64(time.Second), networkPeriod.Seconds())
 		k := size / 100
 		at := func(x, y float32) (float32, float32) { return r.X + x*k, r.Y + y*k }
 		node := max(6, 2/k) * k / 2

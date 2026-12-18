@@ -11,7 +11,7 @@ func TestUIFollowsTheWindowLanguage(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 	settle(tt)
 	for _, q := range []struct {
-		role ui.Role
+		role ui.AccessRole
 		name string
 	}{
 		{ui.RoleButton, "首页"},
@@ -36,20 +36,28 @@ func TestUIFollowsTheWindowLanguage(t *testing.T) {
 
 func TestLanguageSettingSwitchesTheAppLanguage(t *testing.T) {
 	var asked []string
+	original := setAppLocale
+	t.Cleanup(func() { setAppLocale = original })
 	setAppLocale = func(tag string) { asked = append(asked, tag) }
 	tt := newTester(t)
 	state.navigate(routeSettings)
 	settle(tt)
-	state.settings.Values.Language = "zh-Hans"
+	if err := tt.Click("Language"); err != nil {
+		t.Fatal(err)
+	}
+	press(t, tt, ui.RoleListItem, "简体中文")
 	settle(tt)
 	settle(tt)
 	if len(asked) == 0 || asked[len(asked)-1] != "zh-Hans" {
 		t.Errorf("app asked for %v, want zh-Hans", asked)
 	}
-	state.settings.Values.Language = ""
+	if err := tt.Click("Language"); err != nil {
+		t.Fatal(err)
+	}
+	press(t, tt, ui.RoleListItem, "System")
 	settle(tt)
 	settle(tt)
-	if asked[len(asked)-1] != "" {
+	if len(asked) < 2 || asked[len(asked)-1] != "" {
 		t.Errorf("app asked for %v, want the system language back", asked)
 	}
 }

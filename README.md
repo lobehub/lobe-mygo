@@ -66,10 +66,10 @@ Lobe MyGo brings the [Lobe UI](https://github.com/lobehub/lobe-ui) design langua
 ## 🚀 Getting Started
 
 ```bash
-$ go get github.com/lobehub/lobe-mygo
+$ go get github.com/lobehub/lobe-mygo/pkg/action
 ```
 
-Lobe MyGo needs Go 1.27 or later and builds on [MyGo](https://github.com/egoist/mygo).
+Lobe MyGo needs Go 1.27.3 or later and builds on [MyGo 1.0 beta](https://github.com/egoist/mygo/tree/v1.0.0-beta.14).
 
 ```go
 package main
@@ -79,20 +79,20 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var count int
-
-func view(c *ui.Context) {
-	theme.Apply(c)
-	ui.Column(c).Fill().Center().Gap(12).Background(theme.TokensOf(c).BgContainer).Children(func() {
-		if action.Button(c, "Hello Lobe", action.ButtonProps{Variant: action.Primary}).Clicked() {
-			count++
-		}
-		ui.Text(c, fmt.Sprintf("Clicked %d times", count))
+func view() {
+	theme.Apply()
+	count := ui.NewSignal(0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(12)).Children(func() {
+		action.Button("Hello Lobe", action.ButtonProps{Variant: action.Primary}).OnClick(func() {
+			count.Set(count.Peek() + 1)
+		})
+		ui.Text(func() string { return fmt.Sprintf("Clicked %d times", count.Get()) })
 	})
 }
 
@@ -106,7 +106,7 @@ func main() {
 }
 ```
 
-Call `theme.Apply(c)` at the top of each view, then read design tokens with `theme.TokensOf(c)`.
+Call `theme.Apply()` at the top of the window view and read design tokens with `theme.TokensOf()`. MyGo mounts the view and updates bindings that read a signal with `Get()` when its value changes.
 
 To start a whole app, copy [`examples/desktop`](./examples/desktop): a skeleton desktop window with a title bar, tabs with history, a resizable sidebar, a content card and a settings form, styled after the LobeHub desktop app. Run it with `go run ./examples/desktop`.
 
@@ -176,7 +176,7 @@ Questions, ideas and showcases are all welcome:
 
 ## ⌨️ Local Development
 
-Clone it for local development (Go >= 1.27 and Bun):
+Clone it for local development (Go >= 1.27.3 and Bun):
 
 ```bash
 $ git clone https://github.com/lobehub/lobe-mygo.git

@@ -6,11 +6,11 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 )
 
-func Basic(c *ui.Context) {
-	root := ui.Column(c)
-	mode := ui.Local(root, "mode", func() string { return "auto" })
+func Basic() {
+	root := ui.Column()
+	mode := ui.NewSignal("auto")
 	root.Children(func() {
-		choice.ImageSelect(c, mode, choice.ImageSelectProps[string]{Options: []choice.ImageSelectItem[string]{
+		choice.ImageSelect(mode, choice.ImageSelectProps[string]{Options: []choice.ImageSelectItem[string]{
 			{Value: "light", Label: "Light", Icon: lucide.Sun, Image: lightPreview()},
 			{Value: "dark", Label: "Dark", Icon: lucide.Moon, Image: darkPreview()},
 			{Value: "auto", Label: "System", Icon: lucide.Monitor, Image: autoPreview()},

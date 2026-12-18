@@ -1,10 +1,13 @@
 package action
 
 import (
+	"math"
+
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/internal/surface"
 	"github.com/lobehub/lobe-mygo/pkg/overlay"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
-	"math"
 )
 
 type ActionIconVariant int
@@ -32,16 +35,25 @@ type ActionIconProps struct {
 	Danger bool
 	// Title names the button for assistive technology and shows as its tooltip.
 	Title string
+	// Glass blurs the backdrop through a translucent surface.
+	Glass bool
 }
 
-func ActionIcon(c *ui.Context, svg *ui.SVG, p ActionIconProps) ui.Element {
-	return StyleActionIcon(c, ui.ButtonBase(c), svg, p)
+func ActionIcon(svg *ui.SVG, p ActionIconProps) ui.Element {
+	return StyleActionIcon(ui.ButtonBase(), svg, p)
 }
 
 // StyleActionIcon gives b, a button of any kind, as a menu's trigger (ui.MenuBase), the look of
 // ActionIcon with svg.
-func StyleActionIcon(c *ui.Context, b ui.Element, svg *ui.SVG, p ActionIconProps) ui.Element {
-	tk := theme.TokensOf(c)
+func StyleActionIcon(b ui.Element, svg *ui.SVG, p ActionIconProps) ui.Element {
+	b = styleActionIcon(b, func() *ui.SVG { return svg }, func() string { return p.Title }, func() bool { return p.Active }, p)
+	if p.Title != "" {
+		overlay.Tooltip(b, p.Title, overlay.TooltipProps{})
+	}
+	return b
+}
+
+func styleActionIcon(b ui.Element, svg func() *ui.SVG, title func() string, active func() bool, p ActionIconProps) ui.Element {
 	box, radius, glyph := actionIconSize(p.Size)
 	if p.GlyphSize > 0 {
 		glyph = p.GlyphSize
@@ -52,22 +64,38 @@ func StyleActionIcon(c *ui.Context, b ui.Element, svg *ui.SVG, p ActionIconProps
 		box, radius = p.BlockSize, 6
 	}
 
-	b.Size(box, box).Radius(radius).
-		Cursor(ui.CursorPointer).Transition(buttonTransition)
-	if p.Title != "" {
-		b.Label(p.Title)
-		overlay.Tooltip(c, b, p.Title, overlay.TooltipProps{})
+	b.Style(style.Width(box), style.Height(box), style.Radius(radius), style.Cursor(style.CursorPointer), style.BorderWidth(1), buttonTransition)
+	b.Label(title).Tooltip(title)
+	b.Style(style.Dynamic(func() style.Attr {
+		tk, on := theme.TokensOf(), active()
+		colors := func(state buttonState) style.Attr {
+			bg, border := actionIconColors(tk, p.Variant, state, on)
+			return style.Of(style.Background(bg), style.BorderColor(border), style.TextColor(actionIconGlyphColor(tk, p.Danger, state)))
+		}
+		return style.Of(colors(buttonRest), style.Hover(colors(buttonHover)), style.Pressed(colors(buttonActive)))
+	}))
+	if p.Glass {
+		surface.ApplyGlass(b, func() surface.Glass {
+			tk, on := theme.TokensOf(), active()
+			tint := func(state buttonState) style.Color {
+				bg, _ := actionIconColors(tk, p.Variant, state, on)
+				return layer(tk.BgLayout, bg)
+			}
+			return surface.Glass{Tint: tint(buttonRest), Hover: tint(buttonHover), Pressed: tint(buttonActive)}
+		})
 	}
-
-	state := stateOf(b)
-	bg, border, _ := buttonColors(tk, actionIconSurface(p.Variant), state)
-	if p.Active {
-		bg = actionIconActiveFill(tk, p.Variant, state)
-	}
-	b.Background(bg).Border(1, border).TextColor(actionIconGlyphColor(tk, p.Danger, state))
-
-	b.Children(func() { ui.Icon(c, svg).FontSize(glyph) })
+	b.Children(func() {
+		ui.Icon(svg).Style(style.FontSize(glyph))
+	})
 	return b
+}
+
+func actionIconColors(tk *theme.Tokens, v ActionIconVariant, state buttonState, on bool) (bg, border style.Color) {
+	bg, border, _ = buttonColors(tk, actionIconSurface(v), state)
+	if on {
+		bg = actionIconActiveFill(tk, v, state)
+	}
+	return bg, border
 }
 
 func actionIconSize(s theme.Size) (box, radius, glyph float32) {
@@ -90,7 +118,7 @@ func actionIconSurface(v ActionIconVariant) ButtonVariant {
 	return Text
 }
 
-func actionIconActiveFill(tk *theme.Tokens, v ActionIconVariant, s buttonState) ui.Color {
+func actionIconActiveFill(tk *theme.Tokens, v ActionIconVariant, s buttonState) style.Color {
 	switch {
 	case v == ActionIconFilled && s == buttonActive:
 		return tk.Fill
@@ -100,7 +128,7 @@ func actionIconActiveFill(tk *theme.Tokens, v ActionIconVariant, s buttonState) 
 	return tk.FillSecondary
 }
 
-func actionIconGlyphColor(tk *theme.Tokens, danger bool, s buttonState) ui.Color {
+func actionIconGlyphColor(tk *theme.Tokens, danger bool, s buttonState) style.Color {
 	if danger {
 		switch s {
 		case buttonActive:

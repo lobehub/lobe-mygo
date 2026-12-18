@@ -1,6 +1,7 @@
 package spin
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -12,20 +13,20 @@ var (
 	sizes              = []theme.Size{theme.Small, theme.Middle, theme.Large}
 )
 
-func Basic(c *ui.Context) {
-	ui.Column(c).Gap(16).Children(func() {
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
+func Basic() {
+	ui.Column().Style(style.Gap(16)).Children(func() {
+		ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
 			for _, s := range sizes {
-				feedback.Spin(c.Key(s), feedback.SpinProps{Size: s}, nil)
+				feedback.Spin(feedback.SpinProps{Size: s}, nil).Key(s)
 			}
 		})
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-			feedback.Spin(c, feedback.SpinProps{Percent: &thirty}, nil)
-			feedback.Spin(c, feedback.SpinProps{Percent: &seventyTwo, Size: theme.Large}, nil)
+		ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
+			feedback.Spin(feedback.SpinProps{Percent: &thirty}, nil)
+			feedback.Spin(feedback.SpinProps{Percent: &seventyTwo, Size: theme.Large}, nil)
 		})
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(16), style.Align(style.Center)).Children(func() {
 			for _, s := range sizes {
-				feedback.Spin(c.Key(s), feedback.SpinProps{Variant: feedback.SpinNetwork, Size: s}, nil)
+				feedback.Spin(feedback.SpinProps{Variant: feedback.SpinNetwork, Size: s}, nil).Key(s)
 			}
 		})
 	})

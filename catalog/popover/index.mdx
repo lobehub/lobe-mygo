@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import placement from './placement.go?raw';
 
-`overlay.Popover` shows any content in a panel by its anchor while a `*bool` is true. Clicking the anchor toggles it; a press outside the panel or Escape closes it. It comes in on `motion.Popup`.
+`overlay.Popover` shows content in a panel by its anchor while its `*ui.Signal[bool]` is true. Clicking the anchor toggles it. A press outside the panel or Escape closes it. It comes in on `motion.Popup`.
 
 ## Basic Usage
 

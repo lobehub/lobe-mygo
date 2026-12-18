@@ -53,13 +53,13 @@ func TestNoStatusBarAndTheCardKeepsItsBottomInset(t *testing.T) {
 	}
 }
 
-func press(t *testing.T, tt *ui.Tester, role ui.Role, name string) {
+func press(t *testing.T, tt *ui.Tester, role ui.AccessRole, name string) {
 	t.Helper()
 	b, ok := tt.AccessByRole(role, name)
 	if !ok {
 		t.Fatalf("no %q (%v); texts %q", name, role, tt.Texts())
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 	settle(tt)
 }
 
@@ -306,7 +306,7 @@ func TestHoveringATabKeepsTheStripInPlace(t *testing.T) {
 	settle(tt)
 	before, _ := tt.AccessByRole(ui.RoleButton, "New tab")
 	home, _ := tt.AccessByRole(ui.RoleTab, "Home")
-	tt.Move(home.Bounds.X+home.Bounds.W/2, home.Bounds.Y+home.Bounds.H/2)
+	tt.MoveTo(ui.Point{X: home.Bounds.X + home.Bounds.W/2, Y: home.Bounds.Y + home.Bounds.H/2})
 	settle(tt)
 	after, _ := tt.AccessByRole(ui.RoleButton, "New tab")
 	if after.Bounds.X != before.Bounds.X {
@@ -321,13 +321,16 @@ func TestSettingsSaveAsYouEdit(t *testing.T) {
 	if _, ok := tt.AccessByRole(ui.RoleButton, "Submit"); ok {
 		t.Error("a Submit button is shown, want auto-save as lobe-chat")
 	}
-	state.settings.Values.Name = "Bo"
+	press(t, tt, ui.RoleTextField, "Display name")
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("Bo")
 	settle(tt)
 	settle(tt)
 	if state.prefs.Name != "Bo" || !tt.HasText("Saved") {
 		t.Errorf("prefs name %q, want Bo saved without a submit", state.prefs.Name)
 	}
-	state.settings.Values.Name = ""
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Key(0, ui.KeyBackspace)
 	settle(tt)
 	settle(tt)
 	if state.prefs.Name != "Bo" {

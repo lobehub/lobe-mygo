@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`field.SearchBar` is an Input for a query. `ShortKey` focuses it from anywhere in the window and shows as a tag while it is empty and not focused; Enter runs `OnSearch`.
+`field.SearchBar` uses a `*ui.Signal[string]` for the query. `ShortKey` focuses it from anywhere in the window and shows as a tag while it is empty and unfocused. Enter runs `OnSearch`. Use `LoadingFunc` to show a spinner while a search is running.
 
 ## Basic Usage
 

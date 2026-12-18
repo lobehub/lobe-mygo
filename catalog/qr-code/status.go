@@ -1,20 +1,23 @@
 package qrcode
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/code"
 )
 
-func Status(c *ui.Context) {
-	root := ui.Row(c).Gap(16)
-	expired := ui.Local(root, "expired", func() bool { return true })
+func Status() {
+	root := ui.Row().Style(s.Gap(16))
+	expired := ui.NewSignal(true)
 	root.Children(func() {
-		code.QRCode(c.Key("loading"), "https://lobehub.com", code.QRCodeProps{Status: code.QRLoading})
-		status := code.QRActive
-		if *expired {
-			status = code.QRExpired
-		}
-		code.QRCode(c.Key("expired"), "https://lobehub.com/login", code.QRCodeProps{Status: status,
-			OnRefresh: func() { *expired = false }})
+		code.QRCode("https://lobehub.com", code.QRCodeProps{Status: code.QRLoading}).Key("loading")
+		ui.DynamicOn(expired.Get, func(isExpired bool) {
+			status := code.QRActive
+			if isExpired {
+				status = code.QRExpired
+			}
+			code.QRCode("https://lobehub.com/login", code.QRCodeProps{Status: status,
+				OnRefresh: func() { expired.Set(false) }}).Key("expired")
+		})
 	})
 }
