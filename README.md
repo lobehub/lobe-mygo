@@ -69,7 +69,7 @@ Lobe MyGo brings the [Lobe UI](https://github.com/lobehub/lobe-ui) design langua
 $ go get github.com/lobehub/lobe-mygo/pkg/action
 ```
 
-Lobe MyGo needs Go 1.27.3 or later and builds on [MyGo 1.0 beta](https://github.com/egoist/mygo/tree/v1.0.0-beta.18).
+Lobe MyGo needs Go 1.27.3 or later and builds on [MyGo 1.0 beta](https://github.com/egoist/mygo/tree/v1.0.0-beta.19).
 
 ```go
 package main
