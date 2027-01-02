@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"context"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -138,11 +139,15 @@ func themeFor(tk *theme.Tokens, p MarkdownProps) *mmd.Theme {
 func Markdown[V ui.StringValue](src V, p MarkdownProps) *mmd.ViewElement {
 	reveal := revealFor(p)
 	o := mmd.Options{
-		Theme:     themeFor(theme.TokensOf(), p),
-		Reveal:    &reveal,
-		OnLink:    p.OnLink,
-		LoadImage: p.LoadImage,
-		Code:      p.Code,
+		Theme:  themeFor(theme.TokensOf(), p),
+		Reveal: &reveal,
+		OnLink: p.OnLink,
+		Code:   p.Code,
+	}
+	if loadImage := p.LoadImage; loadImage != nil {
+		o.LoadImage = func(_ context.Context, url string) (ui.ImageSource, error) {
+			return loadImage(url)
+		}
 	}
 	size := o.Theme.FontSize * 0.85
 	full := p.FullFeaturedCodeBlock
