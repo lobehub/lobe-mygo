@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/field"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
@@ -32,15 +33,15 @@ func newHarness(t *testing.T, p Props[profile]) *harness {
 	if p.ChangeDebounce > 0 {
 		p.OnValuesChange = func(profile) { h.changes++ }
 	}
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Width(600).Children(func() {
-			View(c, h.f, p, func() {
-				Group(c, h.f, GroupProps{Title: "Profile"}, func() {
-					Field(c, h.f, FieldProps{Name: "name", Label: "Name", Desc: "Shown to other members", Required: true, Value: h.f.Values.Name}, func() {
-						field.Input(c, &h.f.Values.Name, field.InputProps{Placeholder: "Name"}).Label("name input")
+	h.tt = ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Width(600)).Children(func() {
+			View(h.f, p, func() {
+				Group(h.f, GroupProps{Title: "Profile"}, func() {
+					Field(h.f, FieldProps{Name: "name", Label: "Name", Desc: "Shown to other members", Required: true, Value: func() any { return h.f.Values.Name }}, func() {
+						field.Input(BindValue(h.f, "name", &h.f.Values.Name), field.InputProps{Placeholder: "Name"}).Label("name input")
 					})
-					Field(c, h.f, FieldProps{Name: "email", Label: "Email", Value: h.f.Values.Email,
+					Field(h.f, FieldProps{Name: "email", Label: "Email", Value: func() any { return h.f.Values.Email },
 						Validate: func() string {
 							if h.f.Values.Email != "" && !strings.Contains(h.f.Values.Email, "@") {
 								return "Not an email"
@@ -53,10 +54,10 @@ func newHarness(t *testing.T, p Props[profile]) *harness {
 							}
 							return ""
 						}}, func() {
-						field.Input(c, &h.f.Values.Email, field.InputProps{Placeholder: "Email"}).Label("email input")
+						field.Input(BindValue(h.f, "email", &h.f.Values.Email), field.InputProps{Placeholder: "Email"}).Label("email input")
 					})
 				})
-				SubmitFooter(c, h.f, SubmitFooterProps{})
+				SubmitFooter(h.f, SubmitFooterProps{})
 			})
 		})
 	}, 640, 480)
@@ -69,15 +70,29 @@ func (h *harness) focus(label string) {
 	if !ok {
 		h.t.Fatalf("no %q in %q", label, h.tt.Texts())
 	}
-	h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	h.tt.Frame()
 }
 
 func (h *harness) settle() {
-	for i := 0; i < 20; i++ {
-		h.tt.Advance(100 * time.Millisecond)
+	h.t.Helper()
+	h.tt.Advance(time.Second)
+	deadline := time.Now().Add(time.Second)
+	for h.f.Validating("email") && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
 		h.tt.Frame()
 	}
+	if h.f.Validating("email") {
+		h.t.Fatal("email validation did not finish")
+	}
+}
+
+func (h *harness) clearName() {
+	h.focus("name input")
+	for range len(h.f.Values.Name) {
+		h.tt.Key(0, ui.KeyBackspace)
+	}
+	h.tt.Frame()
 }
 
 func (h *harness) click(name string) {
@@ -86,7 +101,7 @@ func (h *harness) click(name string) {
 	if !ok {
 		h.t.Fatalf("no %q button; texts %q", name, h.tt.Texts())
 	}
-	h.tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	h.tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	h.settle()
 }
 
@@ -101,7 +116,7 @@ func TestFieldLayoutAndRequiredMark(t *testing.T) {
 	if desc.Y < label.Y+label.H-0.5 || desc.X != label.X {
 		t.Errorf("description %v not under label %v", desc, label)
 	}
-	if input.X < label.X+label.W || abs(input.X+input.W+12+1-580) > 1 {
+	if input.W <= 0 || input.X < label.X+label.W || abs(input.X+input.W+12+1-580) > 1 {
 		t.Errorf("control %v: want it ending at the form's right edge, right of the label", input)
 	}
 	title, _ := h.tt.Find("Profile")
@@ -143,8 +158,7 @@ func TestRequiredShowsOnBlurAfterAnEdit(t *testing.T) {
 
 func TestSubmitValidatesEverything(t *testing.T) {
 	h := newHarness(t, Props[profile]{})
-	h.f.Values.Name = ""
-	h.tt.Frame()
+	h.clearName()
 	h.click("Submit")
 	if len(h.submitted) != 0 || !h.tt.HasText("This field is required") {
 		t.Fatalf("submitted %v texts %q, want blocked by the empty name", h.submitted, h.tt.Texts())
@@ -167,7 +181,7 @@ func TestAsyncValidationAndDirtyFooter(t *testing.T) {
 		t.Error("unsaved before any change")
 	}
 	h.focus("email input")
-	h.tt.Type("admin@x.io")
+	h.tt.Type("admin" + "@x.io")
 	h.tt.Frame()
 	if !h.tt.HasText("Unsaved changes") || !h.f.IsDirty() {
 		t.Errorf("after typing: %q, want the unsaved notice", h.tt.Texts())
@@ -208,8 +222,7 @@ func TestValuesChangeDebounces(t *testing.T) {
 
 func TestErrorTextColorAndPlacement(t *testing.T) {
 	h := newHarness(t, Props[profile]{})
-	h.f.Values.Name = ""
-	h.tt.Frame()
+	h.clearName()
 	h.click("Submit")
 	msg, ok := h.tt.Find("This field is required")
 	input, _ := h.tt.Find("name input")
@@ -258,28 +271,28 @@ type signup struct{ Password, Confirm string }
 
 func TestDepsRecheckDependentFields(t *testing.T) {
 	f := New(signup{})
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Width(600).Children(func() {
-			View(c, f, Props[signup]{}, func() {
-				Field(c, f, FieldProps{Name: "password", Label: "Password", Value: f.Values.Password}, func() {
-					field.Input(c, &f.Values.Password, field.InputProps{}).Label("password input")
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Width(600)).Children(func() {
+			View(f, Props[signup]{}, func() {
+				Field(f, FieldProps{Name: "password", Label: "Password", Value: func() any { return f.Values.Password }}, func() {
+					field.Input(BindValue(f, "password", &f.Values.Password), field.InputProps{}).Label("password input")
 				})
-				Field(c, f, FieldProps{Name: "confirm", Label: "Confirm", Value: f.Values.Confirm, Deps: []string{"password"},
+				Field(f, FieldProps{Name: "confirm", Label: "Confirm", Value: func() any { return f.Values.Confirm }, Deps: []string{"password"},
 					Validate: func() string {
 						if f.Values.Confirm != f.Values.Password {
 							return "Mismatch"
 						}
 						return ""
 					}}, func() {
-					field.Input(c, &f.Values.Confirm, field.InputProps{}).Label("confirm input")
+					field.Input(BindValue(f, "confirm", &f.Values.Confirm), field.InputProps{}).Label("confirm input")
 				})
 			})
 		})
 	}, 640, 300)
 	click := func(label string) {
 		r, _ := tt.Find(label)
-		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Frame()
 	}
 	click("confirm input")
@@ -316,12 +329,12 @@ func TestBaselineSurvivesInPlaceEdits(t *testing.T) {
 
 func TestVerticalLayoutPutsLabelsAbove(t *testing.T) {
 	f := New(profile{})
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Width(600).Children(func() {
-			View(c, f, Props[profile]{Layout: Vertical}, func() {
-				Field(c, f, FieldProps{Name: "name", Label: "Name", Desc: "Shown to others", Value: f.Values.Name}, func() {
-					field.Input(c, &f.Values.Name, field.InputProps{}).Label("name input")
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Width(600)).Children(func() {
+			View(f, Props[profile]{Layout: Vertical}, func() {
+				Field(f, FieldProps{Name: "name", Label: "Name", Desc: "Shown to others", Value: f.Values.Name}, func() {
+					field.Input(BindValue(f, "name", &f.Values.Name), field.InputProps{}).Label("name input")
 				})
 			})
 		})
@@ -341,11 +354,11 @@ func TestAsyncErrorStaysWhileRechecking(t *testing.T) {
 	f := New(slug{Slug: "admin"})
 	release := make(chan struct{})
 	calls := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Width(600).Children(func() {
-			View(c, f, Props[slug]{}, func() {
-				Field(c, f, FieldProps{Name: "slug", Label: "Slug", Value: f.Values.Slug,
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Width(600)).Children(func() {
+			View(f, Props[slug]{}, func() {
+				Field(f, FieldProps{Name: "slug", Label: "Slug", Value: f.Values.Slug,
 					ValidateAsync: func(ctx context.Context, v any) string {
 						calls++
 						if calls > 1 {
@@ -356,15 +369,15 @@ func TestAsyncErrorStaysWhileRechecking(t *testing.T) {
 						}
 						return "Taken"
 					}}, func() {
-					field.Input(c, &f.Values.Slug, field.InputProps{})
+					field.Input(BindValue(f, "slug", &f.Values.Slug), field.InputProps{})
 				})
-				SubmitFooter(c, f, SubmitFooterProps{})
+				SubmitFooter(f, SubmitFooterProps{})
 			})
 		})
 	}, 640, 300)
 	submit := func() {
 		info, _ := tt.AccessByRole(ui.RoleButton, "Submit")
-		tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	}
 	submit()
 	for i := 0; i < 10 && !tt.HasText("Taken"); i++ {
@@ -383,23 +396,23 @@ func TestAsyncErrorStaysWhileRechecking(t *testing.T) {
 	close(release)
 }
 
-func layoutTester(width int, p Props[profile], groups func(c *ui.Context, f *Form[profile])) *ui.Tester {
+func layoutTester(width int, p Props[profile], groups func(f *Form[profile])) *ui.Tester {
 	f := New(profile{})
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Width(float32(width - 40)).Children(func() {
-			View(c, f, p, func() { groups(c, f) })
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Width(float32(width-40))).Children(func() {
+			View(f, p, func() { groups(f) })
 		})
-	}, width, 600)
+	}, float32(width), 600)
 }
 
-func stretchBox(c *ui.Context, label string) {
-	ui.Box(c).AlignSelf(ui.Stretch).Height(10).Label(label)
+func stretchBox(label string) {
+	ui.Box().Style(s.AlignSelf(s.Stretch), s.Height(10)).Label(label)
 }
 
 func TestGroupDescSitsUnderItsTitle(t *testing.T) {
-	tt := layoutTester(640, Props[profile]{Variant: Filled}, func(c *ui.Context, f *Form[profile]) {
-		Group(c, f, GroupProps{Title: "Profile", Desc: "Who you are"}, func() {})
+	tt := layoutTester(640, Props[profile]{Variant: Filled}, func(f *Form[profile]) {
+		Group(f, GroupProps{Title: "Profile", Desc: "Who you are"}, func() {})
 	})
 	title, _ := tt.Find("Profile")
 	desc, _ := tt.Find("Who you are")
@@ -409,9 +422,9 @@ func TestGroupDescSitsUnderItsTitle(t *testing.T) {
 }
 
 func TestGroupWithoutTitleHasNoHeader(t *testing.T) {
-	tt := layoutTester(640, Props[profile]{Variant: Filled}, func(c *ui.Context, f *Form[profile]) {
-		Group(c, f, GroupProps{Fixed: true}, func() {
-			Field(c, f, FieldProps{Label: "Name"}, func() { stretchBox(c, "box") })
+	tt := layoutTester(640, Props[profile]{Variant: Filled}, func(f *Form[profile]) {
+		Group(f, GroupProps{Fixed: true}, func() {
+			Field(f, FieldProps{Label: "Name"}, func() { stretchBox("box") })
 		})
 	})
 	label, _ := tt.Find("Name")
@@ -421,8 +434,8 @@ func TestGroupWithoutTitleHasNoHeader(t *testing.T) {
 }
 
 func TestFieldLabelAndDescSpacingMatchLobeUI(t *testing.T) {
-	tt := layoutTester(640, Props[profile]{}, func(c *ui.Context, f *Form[profile]) {
-		Field(c, f, FieldProps{Label: "Name", Desc: "Shown to others"}, func() { stretchBox(c, "box") })
+	tt := layoutTester(640, Props[profile]{}, func(f *Form[profile]) {
+		Field(f, FieldProps{Label: "Name", Desc: "Shown to others"}, func() { stretchBox("box") })
 	})
 	label, _ := tt.Find("Name")
 	desc, _ := tt.Find("Shown to others")
@@ -432,8 +445,8 @@ func TestFieldLabelAndDescSpacingMatchLobeUI(t *testing.T) {
 }
 
 func TestFieldMinWidthOverridesItemMinWidth(t *testing.T) {
-	tt := layoutTester(640, Props[profile]{ItemMinWidth: 300}, func(c *ui.Context, f *Form[profile]) {
-		Field(c, f, FieldProps{Label: "Name", MinWidth: 120}, func() { stretchBox(c, "box") })
+	tt := layoutTester(640, Props[profile]{ItemMinWidth: 300}, func(f *Form[profile]) {
+		Field(f, FieldProps{Label: "Name", MinWidth: 120}, func() { stretchBox("box") })
 	})
 	box, _ := tt.Find("box")
 	if abs(box.W-120) > 0.5 {
@@ -442,8 +455,8 @@ func TestFieldMinWidthOverridesItemMinWidth(t *testing.T) {
 }
 
 func TestItemMinWidthPercentTakesAShareOfTheRow(t *testing.T) {
-	tt := layoutTester(940, Props[profile]{ItemMinWidth: 240, ItemMinWidthPercent: 34}, func(c *ui.Context, f *Form[profile]) {
-		Field(c, f, FieldProps{Label: "Name"}, func() { stretchBox(c, "box") })
+	tt := layoutTester(940, Props[profile]{ItemMinWidth: 240, ItemMinWidthPercent: 34}, func(f *Form[profile]) {
+		Field(f, FieldProps{Label: "Name"}, func() { stretchBox("box") })
 	})
 	tt.Frame()
 	box, _ := tt.Find("box")
@@ -455,9 +468,9 @@ func TestItemMinWidthPercentTakesAShareOfTheRow(t *testing.T) {
 
 func TestPropsGapSpacesGroups(t *testing.T) {
 	second := func(gap float32) float32 {
-		tt := layoutTester(640, Props[profile]{Variant: Filled, Gap: gap}, func(c *ui.Context, f *Form[profile]) {
-			Group(c, f, GroupProps{Title: "One", Fixed: true}, func() { Field(c, f, FieldProps{Label: "A"}, func() { stretchBox(c, "a") }) })
-			Group(c, f, GroupProps{Title: "Two", Fixed: true}, func() { Field(c, f, FieldProps{Label: "B"}, func() { stretchBox(c, "b") }) })
+		tt := layoutTester(640, Props[profile]{Variant: Filled, Gap: gap}, func(f *Form[profile]) {
+			Group(f, GroupProps{Title: "One", Fixed: true}, func() { Field(f, FieldProps{Label: "A"}, func() { stretchBox("a") }) })
+			Group(f, GroupProps{Title: "Two", Fixed: true}, func() { Field(f, FieldProps{Label: "B"}, func() { stretchBox("b") }) })
 		})
 		two, _ := tt.Find("Two")
 		return two.Y
@@ -468,8 +481,8 @@ func TestPropsGapSpacesGroups(t *testing.T) {
 }
 
 func TestFixedGroupTitleIsNotDimmed(t *testing.T) {
-	tt := layoutTester(640, Props[profile]{Variant: Filled}, func(c *ui.Context, f *Form[profile]) {
-		Group(c, f, GroupProps{Title: "Profile", Fixed: true}, func() {})
+	tt := layoutTester(640, Props[profile]{Variant: Filled}, func(f *Form[profile]) {
+		Group(f, GroupProps{Title: "Profile", Fixed: true}, func() {})
 	})
 	r, _ := tt.Find("Profile")
 	img := tt.Image()

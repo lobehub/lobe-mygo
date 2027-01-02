@@ -11,7 +11,7 @@ import basic from './basic.go?raw';
 import sizes from './sizes.go?raw';
 import variants from './variants.go?raw';
 
-`field.Input` edits a `*string` and returns the text input itself, so `Changed()`, `Submitted()` and `Focus()` work on it. It stretches across its parent, as Lobe UI's input does.
+`field.Input` edits a `*ui.Signal[string]` and stretches across its parent. Use `InputProps.OnChange` and `InputProps.OnSubmit` for user events, and `InvalidReader` for a validation state that can change after mounting. The returned element can receive focus with `Focus()`.
 
 ## Basic Usage
 

@@ -3,6 +3,7 @@ package form
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/internal/l10n"
@@ -27,75 +28,82 @@ type SubmitFooterProps struct {
 	Texts   FooterTexts
 }
 
-var floatFade = ui.Animation{Duration: 100 * time.Millisecond, Ease: motion.EaseOut}
+var floatFade = s.Of(
+	ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 100 * time.Millisecond, Ease: motion.EaseOut}, Pose: true, Opacity: true}),
+	s.Enter(s.Opacity(0), s.Y(20)),
+	s.Exit(s.Opacity(0), s.Y(20)),
+)
 
 // SubmitFooter shows the form's Submit button and, while it has unsaved changes, a notice and a
 // Reset button.
-func SubmitFooter(c *ui.Context, f Host, p SubmitFooterProps) ui.Element {
-	tk := theme.TokensOf(c)
+func SubmitFooter(f Host, p SubmitFooterProps) ui.Element {
+	tk := theme.TokensOf()
 	h := f.formHost()
 	texts := p.Texts
 	if texts.Submit == "" {
-		texts.Submit = l10n.Text(c, "submit")
+		texts.Submit = l10n.Text("submit")
 	}
 	if texts.Reset == "" {
-		texts.Reset = l10n.Text(c, "reset")
+		texts.Reset = l10n.Text("reset")
 	}
 	if texts.Unsaved == "" {
-		texts.Unsaved = l10n.Text(c, "formUnsaved")
+		texts.Unsaved = l10n.Text("formUnsaved")
 	}
-	dirty := h.dirty != nil && h.dirty()
-	content := func(round bool) {
-		if p.Float || dirty {
-			ui.Icon(c, lucide.Info()).FontSize(12).TextColor(tk.TextDescription).Margin(0, 0, 0, 8)
-			unsaved := ui.Text(c, texts.Unsaved).FontSize(12).TextColor(tk.TextDescription).Shrink(0)
-			if p.Float {
-				unsaved.Margin(0, 16, 0, 0)
-			} else {
-				unsaved.Margin(0, 4, 0, 0)
-			}
+	dirty := func() bool {
+		if h.revision != nil {
+			h.revision.Get()
 		}
-		if !p.NoReset && (p.Float || dirty) {
-			b := action.Button(c, texts.Reset, action.ButtonProps{Variant: action.Filled})
-			if round {
-				b.Radius(999)
+		return h.dirty != nil && h.dirty()
+	}
+	content := func(round bool) {
+		ui.Show(func() bool { return p.Float || dirty() }, func() {
+			ui.Icon(lucide.Info()).Style(s.FontSize(12), s.TextColor(tk.TextDescription), s.Margin(0, 0, 0, 8))
+			unsaved := ui.Text(texts.Unsaved).Style(s.FontSize(12), s.TextColor(tk.TextDescription), s.NoShrink(true))
+			if p.Float {
+				unsaved.Style(s.Margin(0, 16, 0, 0))
+			} else {
+				unsaved.Style(s.Margin(0, 4, 0, 0))
 			}
-			if b.Clicked() && h.reset != nil {
-				h.reset()
+		})
+		ui.Show(func() bool { return !p.NoReset && (p.Float || dirty()) }, func() {
+			b := action.Button(texts.Reset, action.ButtonProps{Variant: action.Filled})
+			if round {
+				b.Style(s.Radius(999))
+			}
+			b.OnClick(func() {
+				if h.reset != nil {
+					h.reset()
+				}
 				if p.OnReset != nil {
 					p.OnReset()
 				}
-			}
-		}
-		b := action.Button(c, texts.Submit, action.ButtonProps{Variant: action.Primary})
-		if round {
-			b.Radius(999)
-		}
-		if b.Clicked() && h.submit != nil {
-			h.submit()
-		}
-	}
-	if !p.Float {
-		return ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.End).AlignSelf(ui.Stretch).Children(func() { content(false) })
-	}
-	host := ui.Box(c).Size(0, 0)
-	shown := host.AnimateTo("float", b2f(dirty), floatFade)
-	if shown > 0 {
-		ui.Overlay(c, func() {
-			ui.Row(c).Absolute().Left(0).Right(0).Bottom(24).Justify(ui.Center).IgnoreInput(shown < 1 && !dirty).Children(func() {
-				pill := ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(8).Radius(48).Border(1, tk.BorderSecondary).
-					Background(tk.BgContainer).Opacity(shown).Translate(0, 20*(1-shown))
-				tk.Elevate(pill, theme.BoxShadowSecondary)
-				pill.Children(func() { content(true) })
 			})
 		})
+		b := action.Button(texts.Submit, action.ButtonProps{Variant: action.Primary})
+		if round {
+			b.Style(s.Radius(999))
+		}
+		b.OnClick(func() {
+			if h.submit != nil {
+				h.submit()
+			}
+		})
 	}
+	if !p.Float {
+		return ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Justify(s.End), s.AlignSelf(s.Stretch)).Children(func() { content(false) })
+	}
+	host := ui.Box().Style(s.Width(0), s.Height(0))
+	host.Children(func() {
+		ui.Show(dirty, func() {
+			ui.Overlay(func() {
+				ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(24), s.Justify(s.Center)).Children(func() {
+					pill := ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(8), s.Radius(48),
+						s.BorderWidth(1), s.BorderColor(tk.BorderSecondary), s.Background(tk.BgContainer), floatFade)
+					tk.Elevate(pill, theme.BoxShadowSecondary)
+					pill.Children(func() { content(true) })
+				})
+			})
+		})
+	})
 	return host
-}
-
-func b2f(b bool) float32 {
-	if b {
-		return 1
-	}
-	return 0
 }

@@ -8,9 +8,9 @@ import (
 )
 
 func ogTester() *ui.Tester {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		OG(c)
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		OG()
 	}, 1280, 640)
 	tt.SetDark(true)
 	tt.Frame()

@@ -22,19 +22,38 @@ const copiedFor = 2 * time.Second
 
 // CopyButton copies content to the clipboard when clicked, and shows a check and says "Copied"
 // for two seconds after.
-func CopyButton(c *ui.Context, content string, p CopyButtonProps) ui.Element {
-	b := ui.ButtonBase(c)
-	if b.Clicked() {
+func CopyButton(content string, p CopyButtonProps) ui.Element {
+	c := ui.Current()
+	b := ui.ButtonBase()
+	copied := ui.NewSignal(false)
+	var cancel func()
+	b.OnClick(func() {
 		c.WriteClipboard(content)
-		b.Jump("copied", 1)
-	}
-	copied := b.AnimateTo("copied", 0, ui.Animation{Duration: copiedFor}) > 0
-	icon, title := p.Icon, l10n.Text(c, "copy")
+		copied.Set(true)
+		if cancel != nil {
+			cancel()
+		}
+		cancel = c.After(copiedFor, func() { copied.Set(false) })
+	})
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	icon := p.Icon
 	if icon == nil {
 		icon = lucide.Copy()
 	}
-	if copied {
-		icon, title = lucide.Check(), l10n.Text(c, "copied")
-	}
-	return StyleActionIcon(c, b, icon, ActionIconProps{Variant: p.Variant, Size: p.Size, Title: title, Active: copied})
+	copyTitle, copiedTitle := l10n.Text("copy"), l10n.Text("copied")
+	return styleActionIcon(b, func() *ui.SVG {
+		if copied.Get() {
+			return lucide.Check()
+		}
+		return icon
+	}, func() string {
+		if copied.Get() {
+			return copiedTitle
+		}
+		return copyTitle
+	}, copied.Get, ActionIconProps{Variant: p.Variant, Size: p.Size})
 }

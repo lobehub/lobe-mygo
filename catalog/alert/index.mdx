@@ -23,7 +23,7 @@ import variants from './variants.go?raw';
 
 ## Description and Close
 
-A `Description` makes the alert roomier and its icon larger. `Closed` adds a close button that sets it, and the alert collapses away.
+A `Description` makes the alert roomier and its icon larger. Give `Closed` a `*ui.Signal[bool]` to add a close button that sets the signal to true. The alert follows the signal when the app changes it, too.
 
 <GoDemo name="alert/description" title="Description and close" height={180} source={description} />
 

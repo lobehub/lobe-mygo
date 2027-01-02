@@ -1,7 +1,9 @@
 package layout
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/internal/surface"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
@@ -18,15 +20,14 @@ type HeaderProps struct {
 }
 
 // Header is a site's 64 DIP top bar: logo, links and actions over a line.
-func Header(c *ui.Context, p HeaderProps) ui.Element {
-	tk := theme.TokensOf(c)
+func Header(p HeaderProps) ui.Element {
+	tk := theme.TokensOf()
 	pad := float32(24)
 	if p.Mobile {
 		pad = 12
 	}
-	root := ui.Row(c).Height(64).PaddingX(pad).AlignItems(ui.Center).Justify(ui.SpaceBetween).
-		AlignSelf(ui.Stretch).Shrink(0).Background(tk.BgLayout.Alpha(0.4)).
-		BorderWidth(0, 0, 1, 0).BorderColor(tk.BorderSecondary)
+	root := ui.Row().Style(s.Height(64), s.Padding(0, pad, 0, pad), s.Align(s.Center), s.Justify(s.SpaceBetween), s.AlignSelf(s.Stretch), s.NoShrink(true), s.BorderColor(tk.BorderSecondary), s.BorderWidth(0, 0, 1, 0))
+	(surface.Glass{Tint: tk.BgLayout, Opacity: 0.4}).Apply(root)
 	slot := func(fn func()) {
 		if fn != nil {
 			fn()
@@ -34,14 +35,14 @@ func Header(c *ui.Context, p HeaderProps) ui.Element {
 	}
 	return root.Children(func() {
 		if p.Mobile {
-			ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() { slot(p.Nav) })
-			ui.Row(c).AlignItems(ui.Center).Grow(1).Basis(0).Clip().Children(func() { slot(p.Logo) })
-			ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() { slot(p.Actions) })
+			ui.Row().Style(s.Align(s.Center), s.NoShrink(true)).Children(func() { slot(p.Nav) })
+			ui.Row().Style(s.Align(s.Center), s.Grow(1), s.Basis(0), s.Overflow(s.Clip)).Children(func() { slot(p.Logo) })
+			ui.Row().Style(s.Align(s.Center), s.NoShrink(true)).Children(func() { slot(p.Actions) })
 			return
 		}
-		ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() { slot(p.Logo) })
-		ui.Row(c).AlignItems(ui.Center).Grow(1).Basis(0).MarginStart(48).Clip().Children(func() { slot(p.Nav) })
-		ui.Row(c).AlignItems(ui.Center).Grow(1).Basis(0).Justify(ui.End).Gap(8).Children(func() { slot(p.Actions) })
+		ui.Row().Style(s.Align(s.Center), s.NoShrink(true)).Children(func() { slot(p.Logo) })
+		ui.Row().Style(s.Align(s.Center), s.Grow(1), s.Basis(0), s.MarginStart(48), s.Overflow(s.Clip)).Children(func() { slot(p.Nav) })
+		ui.Row().Style(s.Align(s.Center), s.Grow(1), s.Basis(0), s.Justify(s.End), s.Gap(8)).Children(func() { slot(p.Actions) })
 	})
 }
 
@@ -55,22 +56,20 @@ type SideNavProps struct {
 }
 
 // SideNav is an app's 58 DIP rail of icon buttons along the left edge, at least 640 DIPs tall.
-func SideNav(c *ui.Context, p SideNavProps) ui.Element {
-	tk := theme.TokensOf(c)
-	return ui.Column(c).Width(58).MinHeight(640).AlignSelf(ui.Stretch).Shrink(0).PaddingY(12).
-		AlignItems(ui.Center).Justify(ui.SpaceBetween).Background(tk.BgContainer).
-		BorderWidth(0, 1, 0, 0).BorderColor(tk.BorderSecondary).Children(func() {
-		ui.Column(c).AlignItems(ui.Center).Gap(12).Children(func() {
+func SideNav(p SideNavProps) ui.Element {
+	tk := theme.TokensOf()
+	return ui.Column().Style(s.Width(58), s.Height(s.Fill), s.MinHeight(640), s.AlignSelf(s.Stretch), s.NoShrink(true), s.Padding(12, 0, 12, 0), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Background(tk.BgContainer), s.BorderColor(tk.BorderSecondary), s.BorderWidth(0, 1, 0, 0)).Children(func() {
+		ui.Column().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
 			if p.Avatar != nil {
 				p.Avatar()
 			}
-			ui.Column(c).AlignItems(ui.Center).Gap(8).Children(func() {
+			ui.Column().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
 				if p.TopActions != nil {
 					p.TopActions()
 				}
 			})
 		})
-		ui.Column(c).AlignItems(ui.Center).Gap(4).Children(func() {
+		ui.Column().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
 			if p.BottomActions != nil {
 				p.BottomActions()
 			}

@@ -10,9 +10,9 @@ import (
 )
 
 func showcaseTester() *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		Showcase(c)
+	return ui.NewTester(func() {
+		theme.Apply()
+		Showcase()
 	}, 1100, 640)
 }
 
@@ -41,10 +41,10 @@ func TestShowcaseSendsAMessage(t *testing.T) {
 	if !ok {
 		t.Fatal("no Message field")
 	}
-	tt.ClickAt(box.Bounds.X+20, box.Bounds.Y+box.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: box.Bounds.X + 20, Y: box.Bounds.Y + box.Bounds.H/2})
 	tt.Type("Ship it")
 	send, _ := tt.AccessByRole(ui.RoleButton, "Send")
-	tt.ClickAt(send.Bounds.X+send.Bounds.W/2, send.Bounds.Y+send.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: send.Bounds.X + send.Bounds.W/2, Y: send.Bounds.Y + send.Bounds.H/2})
 	tt.Advance(20 * time.Second)
 	tt.Frame()
 	if !tt.HasText("Ship it") {
@@ -62,7 +62,7 @@ func TestShowcaseSwitchesConversations(t *testing.T) {
 	if !ok {
 		t.Fatalf("no %s row", second.name)
 	}
-	tt.ClickAt(row.Bounds.X+row.Bounds.W/2, row.Bounds.Y+row.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: row.Bounds.X + row.Bounds.W/2, Y: row.Bounds.Y + row.Bounds.H/2})
 	tt.Advance(20 * time.Second)
 	tt.Frame()
 	if !tt.HasText(second.messages[0].text) {

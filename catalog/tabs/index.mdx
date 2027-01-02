@@ -11,7 +11,7 @@ import basic from './basic.go?raw';
 import variants from './variants.go?raw';
 import vertical from './vertical.go?raw';
 
-`nav.Tabs` keeps the chosen index in `*selected` and builds the chosen tab's panel with the function it is given. The arrows, Home and End move between tabs that have the focus, past the disabled ones.
+`nav.Tabs` shares a `*ui.Signal[int]` for the selected index and builds that tab's panel with the function it is given. Arrow keys, Home, and End move between tabs, skipping disabled ones.
 
 ## Basic Usage
 

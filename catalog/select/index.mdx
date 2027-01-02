@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import variants from './variants.go?raw';
 
-`field.Select` opens its options below the trigger, at least as wide as it. The arrows open the popup and move among the options, Enter or Space chooses one, Escape closes it.
+`field.Select` uses a `*ui.Signal[string]` for the selected value and opens the options below the trigger. Changes to the value update both the trigger text and the check mark in the open menu. The arrow keys open the menu and move among its options, Enter or Space chooses one, and Escape closes the menu.
 
 ## Basic Usage
 

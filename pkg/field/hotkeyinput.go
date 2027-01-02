@@ -3,6 +3,7 @@ package field
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/display"
@@ -34,30 +35,32 @@ type hotkeyRecord struct {
 	invalid, conflict bool
 }
 
-// HotkeyInput records a keyboard shortcut into *value, written as display.Hotkey takes it: focus
+// HotkeyInput records a keyboard shortcut into the bound value, written as display.Hotkey takes it: focus
 // it and press the keys. A shortcut needs a modifier and one other key, and may not be one of
 // p.Conflicts. It returns the focusable control.
-func HotkeyInput(c *ui.Context, value *string, p HotkeyInputProps) ui.Element {
-	tk := theme.TokensOf(c)
-	col := ui.Column(c).Gap(8).FillWidth()
+func HotkeyInput(value *ui.Signal[string], p HotkeyInputProps) ui.Element {
+	tk := theme.TokensOf()
+	col := ui.Column().Style(s.Gap(8), s.Width(s.Fill))
 	var control ui.Element
 	col.Children(func() {
-		box := ui.Row(c).MinHeight(32).PaddingX(12).Gap(8).Radius(tk.BorderRadius).AlignItems(ui.Center).
-			FontSize(14).TextColor(tk.Text).Transition(fieldTransition)
-		rec := ui.Local(box, "record", func() hotkeyRecord { return hotkeyRecord{} })
-		focused := false
+		box := ui.Row().Style(s.MinHeight(32), s.Padding(0, 12, 0, 12), s.Gap(8), s.Radius(tk.BorderRadius), s.Align(s.Center), s.FontSize(14), s.TextColor(tk.Text)).Style(fieldTransition)
+		rec := ui.NewSignal(hotkeyRecord{})
+		focused := ui.NewSignal(false)
+		ui.Watch(value.Get, func(_, _ string) { rec.Set(hotkeyRecord{}) })
+		set := func(text string) {
+			value.Set(text)
+			rec.Set(hotkeyRecord{})
+		}
 		box.Children(func() {
-			control = ui.ButtonBase(c).Role(ui.RoleTextField).Grow(1).MinWidth(0).AlignSelf(ui.Stretch).AlignItems(ui.Center).Justify(ui.Start).
-				Cursor(ui.CursorText).FocusRing(false)
+			control = ui.ButtonBase().Role(ui.RoleTextField).Style(s.Grow(1), s.MinWidth(0),
+				s.AlignSelf(s.Stretch), s.Align(s.Center), s.Justify(s.Start), s.Cursor(s.CursorText)).
+				FocusRing(false).OnFocus(focused.Set)
 			if p.Disabled {
-				control.Disabled(true).Cursor(ui.CursorNotAllowed)
-				box.Opacity(0.5)
+				control.Disabled(true).Style(s.Cursor(s.CursorNotAllowed))
+				box.Style(ui.LiveOpacity(0.5))
 			}
-			control.HandleInput(func(ev ui.InputEvent) bool {
-				if ev.Kind != ui.InputKeyDown || p.Disabled {
-					return false
-				}
-				if ev.Key == ui.KeyTab && ev.Mods&^ui.Shift == 0 {
+			control.OnKey(func(ev ui.KeyEvent) bool {
+				if p.Disabled || ev.Key == ui.KeyTab && ev.Mods&^ui.Shift == 0 {
 					return false
 				}
 				keys, ok := display.FormatHotkey(ev.Mods, ev.Key, p.Platform)
@@ -65,57 +68,59 @@ func HotkeyInput(c *ui.Context, value *string, p HotkeyInputProps) ui.Element {
 					return true
 				}
 				mods, _, _ := display.HotkeyBinding(keys, p.Platform)
-				rec.invalid, rec.conflict = mods == 0, false
 				switch {
-				case rec.invalid:
+				case mods == 0:
+					rec.Set(hotkeyRecord{invalid: true})
 				case slices.Contains(p.Conflicts, keys) && keys != p.ResetValue:
-					rec.conflict = true
+					rec.Set(hotkeyRecord{conflict: true})
 					if p.OnConflict != nil {
 						p.OnConflict(keys)
 					}
 				default:
-					*value = keys
+					set(keys)
 				}
 				return true
 			})
-			focused = control.Focused()
 			control.Children(func() {
-				if *value == "" {
+				ui.DynamicOn(value.Get, func(text string) {
+					if text != "" {
+						display.Hotkey(text, display.HotkeyProps{Platform: p.Platform})
+						return
+					}
 					placeholder := p.Placeholder
 					if placeholder == "" {
-						placeholder = l10n.Text(c, "hotkeyPlaceholder")
+						placeholder = l10n.Text("hotkeyPlaceholder")
 					}
-					ui.Text(c, placeholder).TextColor(tk.TextDescription).SingleLine()
-					return
-				}
-				display.Hotkey(c, *value, display.HotkeyProps{Platform: p.Platform})
+					ui.Text(placeholder).Style(s.TextColor(tk.TextDescription), s.SingleLine(true))
+				})
 			})
-			if focused || *value == "" || p.Disabled {
-				return
-			}
-			ui.Row(c).Gap(4).Margin(0, -6, 0, 0).Children(func() {
-				if p.ResetValue != "" && *value != p.ResetValue {
-					if action.ActionIcon(c, lucide.Undo2(), action.ActionIconProps{Size: theme.Small, Variant: action.ActionIconFilled, Title: l10n.Text(c, "hotkeyReset")}).Clicked() {
-						*value, rec.invalid, rec.conflict = p.ResetValue, false, false
+			ui.Show(func() bool { return !p.Disabled && !focused.Get() && value.Get() != "" }, func() {
+				ui.Row().Style(s.Gap(4), s.Margin(0, -6, 0, 0)).Children(func() {
+					ui.Show(func() bool { return p.ResetValue != "" && value.Get() != p.ResetValue }, func() {
+						action.ActionIcon(lucide.Undo2(), action.ActionIconProps{Size: theme.Small,
+							Variant: action.ActionIconFilled, Title: l10n.Text("hotkeyReset")}).
+							OnClick(func() { set(p.ResetValue) })
+					})
+					if p.AllowClear {
+						action.ActionIcon(lucide.X(), action.ActionIconProps{Size: theme.Small,
+							Variant: action.ActionIconFilled, Title: l10n.Text("hotkeyClear")}).
+							OnClick(func() { set("") })
 					}
-				}
-				if p.AllowClear {
-					if action.ActionIcon(c, lucide.X(), action.ActionIconProps{Size: theme.Small, Variant: action.ActionIconFilled, Title: l10n.Text(c, "hotkeyClear")}).Clicked() {
-						*value, rec.invalid, rec.conflict = "", false, false
-					}
-				}
+				})
 			})
 		})
-		styleField(box, tk, p.Variant, rec.invalid || rec.conflict, false)
-		if focused {
-			box.Background(tk.FillSecondary)
-		}
-		switch {
-		case rec.conflict:
-			ui.Text(c, l10n.Text(c, "hotkeyConflict")).FontSize(12).TextColor(tk.Error)
-		case rec.invalid:
-			ui.Text(c, l10n.Text(c, "hotkeyInvalid")).FontSize(12).TextColor(tk.Error)
-		}
+		styleField(box, p.Variant, func() bool {
+			state := rec.Get()
+			return state.invalid || state.conflict
+		}, focused.Get)
+		ui.DynamicOn(rec.Get, func(state hotkeyRecord) {
+			switch {
+			case state.conflict:
+				ui.Text(l10n.Text("hotkeyConflict")).Style(s.FontSize(12), s.TextColor(tk.Error))
+			case state.invalid:
+				ui.Text(l10n.Text("hotkeyInvalid")).Style(s.FontSize(12), s.TextColor(tk.Error))
+			}
+		})
 	})
 	return control
 }

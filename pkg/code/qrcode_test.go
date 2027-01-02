@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -11,13 +12,13 @@ import (
 	"github.com/makiuchi-d/gozxing/qrcode"
 )
 
-func qrTester(value string, p QRCodeProps, extra func(c *ui.Context)) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).AlignItems(ui.Start).Children(func() {
-			QRCode(c, value, p).Label("qr")
+func qrTester(value string, p QRCodeProps, extra func()) *ui.Tester {
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Align(s.Start)).Children(func() {
+			QRCode(value, p).Label("qr")
 			if extra != nil {
-				extra(c)
+				extra()
 			}
 		})
 	}, 400, 300)
@@ -46,14 +47,14 @@ func TestQRCodeScans(t *testing.T) {
 }
 
 func TestQRCodeScansWithIcon(t *testing.T) {
-	mark := ui.RGB(230, 30, 30)
-	tt := qrTester("https://lobehub.com", QRCodeProps{Icon: func(c *ui.Context) {
-		ui.Box(c).Fill().Background(mark)
+	mark := s.RGB(230, 30, 30)
+	tt := qrTester("https://lobehub.com", QRCodeProps{Icon: func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(mark))
 	}}, nil)
 	if got := scan(t, tt); got != "https://lobehub.com" {
 		t.Errorf("scanned %q", got)
 	}
-	info, _ := tt.Access("qr")
+	info, _ := tt.AccessNamed("qr")
 	b := info.Bounds
 	if got := testkit.PixelAt(tt, 400, b.X+b.W/2, b.Y+b.H/2); !testkit.Near(got, mark) {
 		t.Errorf("center %+v, want the icon", got)
@@ -62,16 +63,16 @@ func TestQRCodeScansWithIcon(t *testing.T) {
 
 func TestQRCodeSizeColorsAndBorder(t *testing.T) {
 	tt := qrTester("hi", QRCodeProps{}, nil)
-	info, _ := tt.Access("qr")
+	info, _ := tt.AccessNamed("qr")
 	b := info.Bounds
 	if b.W != 192 || b.H != 192 {
 		t.Errorf("bounds %+v, want 160 plus 16 of padding around", b)
 	}
-	white := ui.RGB(255, 255, 255)
+	white := s.RGB(255, 255, 255)
 	if got := testkit.PixelAt(tt, 400, b.X+8, b.Y+b.H/2); !testkit.Near(got, white) {
 		t.Errorf("padding %+v, want white", got)
 	}
-	if got := testkit.PixelAt(tt, 400, b.X+17, b.Y+17); !testkit.Near(got, ui.RGB(0, 0, 0)) {
+	if got := testkit.PixelAt(tt, 400, b.X+17, b.Y+17); !testkit.Near(got, s.RGB(0, 0, 0)) {
 		t.Errorf("finder corner %+v, want black", got)
 	}
 	border := testkit.PixelAt(tt, 400, b.X+b.W/2, b.Y+0.5)
@@ -79,9 +80,9 @@ func TestQRCodeSizeColorsAndBorder(t *testing.T) {
 		t.Error("no border")
 	}
 
-	ink, paper := ui.RGB(20, 60, 160), ui.RGB(250, 240, 210)
+	ink, paper := s.RGB(20, 60, 160), s.RGB(250, 240, 210)
 	tt = qrTester("hi", QRCodeProps{Size: 100, Color: ink, Background: paper, NoBorder: true}, nil)
-	info, _ = tt.Access("qr")
+	info, _ = tt.AccessNamed("qr")
 	b = info.Bounds
 	if b.W != 132 {
 		t.Errorf("width %v, want 132", b.W)
@@ -114,7 +115,7 @@ func TestQRCodeStatuses(t *testing.T) {
 	if !ok {
 		t.Error("no loading status")
 	}
-	card, _ := tt.Access("qr")
+	card, _ := tt.AccessNamed("qr")
 	if mid := spin.Bounds.X + spin.Bounds.W/2; mid < card.Bounds.X+card.Bounds.W/2-2 || mid > card.Bounds.X+card.Bounds.W/2+2 {
 		t.Errorf("spinner centered at x %v, card at %v", mid, card.Bounds.X+card.Bounds.W/2)
 	}
@@ -127,7 +128,7 @@ func TestQRCodeStatuses(t *testing.T) {
 	if !ok {
 		t.Fatal("no Refresh button")
 	}
-	tt.ClickAt(btn.Bounds.X+btn.Bounds.W/2, btn.Bounds.Y+btn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: btn.Bounds.X + btn.Bounds.W/2, Y: btn.Bounds.Y + btn.Bounds.H/2})
 	tt.Frame()
 	if !refreshed {
 		t.Error("OnRefresh not called")
@@ -139,9 +140,9 @@ func TestQRCodeStatuses(t *testing.T) {
 }
 
 func TestQRCodeNamesItsValue(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		QRCode(c, "https://lobehub.com", QRCodeProps{})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		QRCode("https://lobehub.com", QRCodeProps{})
 	}, 300, 300)
 	if _, ok := tt.AccessByRole(ui.RoleImage, "https://lobehub.com"); !ok {
 		t.Error("no image named by the value")
@@ -150,7 +151,7 @@ func TestQRCodeNamesItsValue(t *testing.T) {
 
 func TestQRCodeTooLongShowsNothing(t *testing.T) {
 	tt := qrTester(strings.Repeat("x", 5000), QRCodeProps{}, nil)
-	info, ok := tt.Access("qr")
+	info, ok := tt.AccessNamed("qr")
 	if !ok || info.Bounds.W != 192 {
 		t.Errorf("bounds %+v, want the empty frame", info.Bounds)
 	}
@@ -158,15 +159,15 @@ func TestQRCodeTooLongShowsNothing(t *testing.T) {
 
 func TestQRCodeLeavesTheIconHoleEmpty(t *testing.T) {
 	v := "https://lobehub.com/some/longer/path"
-	tt := qrTester(v, QRCodeProps{Icon: func(c *ui.Context) {}}, nil)
-	info, _ := tt.Access("qr")
+	tt := qrTester(v, QRCodeProps{Icon: func() {}}, nil)
+	info, _ := tt.AccessNamed("qr")
 	b := info.Bounds
 	n := len(qrModules(v, QRLevelH, true))
 	hole := int(float32(n)*qrIconRatio+0.999) | 1
 	cx, cy, r := b.X+b.W/2, b.Y+b.H/2, float32(hole)*160/float32(n)/2-1
 	for y := cy - r; y < cy+r; y++ {
 		for x := cx - r; x < cx+r; x++ {
-			if testkit.Near(testkit.PixelAt(tt, 400, x, y), ui.RGB(0, 0, 0)) {
+			if testkit.Near(testkit.PixelAt(tt, 400, x, y), s.RGB(0, 0, 0)) {
 				t.Fatalf("a module shows under the icon at %v,%v", x-b.X, y-b.Y)
 			}
 		}
@@ -174,12 +175,14 @@ func TestQRCodeLeavesTheIconHoleEmpty(t *testing.T) {
 }
 
 func TestQRCodeFollowsItsValue(t *testing.T) {
-	v := "first"
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Children(func() { QRCode(c, v, QRCodeProps{}) })
+	v := ui.NewSignal("first")
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20)).Children(func() {
+			ui.DynamicOn(v.Get, func(value string) { QRCode(value, QRCodeProps{}) })
+		})
 	}, 400, 300)
-	v = "second"
+	v.Set("second")
 	tt.Frame()
 	if got := scan(t, tt); got != "second" {
 		t.Errorf("scanned %q after the value changed", got)
@@ -206,7 +209,7 @@ func TestQRPathCutsTheHole(t *testing.T) {
 
 func TestQRCodeModulesAreCrisp(t *testing.T) {
 	tt := qrTester("https://lobehub.com", QRCodeProps{Size: 150}, nil)
-	info, _ := tt.Access("qr")
+	info, _ := tt.AccessNamed("qr")
 	b := info.Bounds
 	img := tt.Image()
 	scale := float32(img.Bounds().Dx()) / 400

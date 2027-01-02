@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
@@ -19,17 +20,17 @@ var burgerItems = []display.ListItem{
 }
 
 type burgerApp struct {
-	open     bool
+	open     *ui.Signal[bool]
 	selected string
 	p        BurgerProps
 }
 
 func burgerTester(a *burgerApp) *ui.Tester {
 	a.p.OnSelect = func(k string) { a.selected = k }
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Row(c).Height(64).Padding(0, 12).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-			Burger(c, &a.open, a.p)
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Row().Style(s.Height(64), s.Padding(0, 12), s.Align(s.Center), s.Justify(s.End)).Children(func() {
+			Burger(a.open, a.p)
 		})
 	}, 400, 700)
 }
@@ -39,21 +40,21 @@ func settleBurger(tt *ui.Tester) {
 	tt.Frame()
 }
 
-func burgerClick(t *testing.T, tt *ui.Tester, role ui.Role, name string) {
+func burgerClick(t *testing.T, tt *ui.Tester, role ui.AccessRole, name string) {
 	t.Helper()
 	info, ok := tt.AccessByRole(role, name)
 	if !ok {
 		t.Fatalf("no %q", name)
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	settleBurger(tt)
 }
 
 func TestBurgerOpensUnderTheHeaderAndSelects(t *testing.T) {
-	a := &burgerApp{p: BurgerProps{Items: burgerItems, Active: "home"}}
+	a := &burgerApp{open: ui.NewSignal(false), p: BurgerProps{Items: burgerItems, Active: "home"}}
 	tt := burgerTester(a)
 	burgerClick(t, tt, ui.RoleButton, "Open menu")
-	if !a.open {
+	if !a.open.Peek() {
 		t.Fatal("the toggle did not open the menu")
 	}
 	if _, ok := tt.AccessByRole(ui.RoleButton, "Close menu"); !ok {
@@ -64,14 +65,14 @@ func TestBurgerOpensUnderTheHeaderAndSelects(t *testing.T) {
 		t.Fatalf("Home at %+v, want under the 64 DIP header", home)
 	}
 	burgerClick(t, tt, ui.RoleButton, "Docs")
-	if a.selected != "docs" || a.open {
-		t.Errorf("selected %q, open %v: want docs and the menu closed", a.selected, a.open)
+	if a.selected != "docs" || a.open.Peek() {
+		t.Errorf("selected %q, open %v: want docs and the menu closed", a.selected, a.open.Peek())
 	}
 }
 
 func TestBurgerRows(t *testing.T) {
 	tk := theme.Light()
-	a := &burgerApp{open: true, p: BurgerProps{Items: burgerItems, Active: "home"}}
+	a := &burgerApp{open: ui.NewSignal(true), p: BurgerProps{Items: burgerItems, Active: "home"}}
 	tt := burgerTester(a)
 	settleBurger(tt)
 	home, _ := tt.AccessByRole(ui.RoleButton, "Home")
@@ -91,7 +92,7 @@ func TestBurgerRows(t *testing.T) {
 }
 
 func TestBurgerFullscreen(t *testing.T) {
-	a := &burgerApp{open: true, p: BurgerProps{Items: burgerItems, Fullscreen: true}}
+	a := &burgerApp{open: ui.NewSignal(true), p: BurgerProps{Items: burgerItems, Fullscreen: true}}
 	tt := burgerTester(a)
 	settleBurger(tt)
 	home, ok := tt.AccessByRole(ui.RoleButton, "Home")
@@ -117,11 +118,11 @@ func TestBurgerFullscreen(t *testing.T) {
 }
 
 func TestBurgerFullscreenFooter(t *testing.T) {
-	a := &burgerApp{open: true, p: BurgerProps{Items: burgerItems, Fullscreen: true}}
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		a.p.Footer = func() { ui.Text(c, "Sign in") }
-		Burger(c, &a.open, a.p)
+	a := &burgerApp{open: ui.NewSignal(true), p: BurgerProps{Items: burgerItems, Fullscreen: true}}
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		a.p.Footer = func() { ui.Text("Sign in") }
+		Burger(a.open, a.p)
 	}, 400, 700)
 	settleBurger(tt)
 	if r, ok := tt.Find("Sign in"); !ok || r.Y < 600 {
@@ -130,12 +131,12 @@ func TestBurgerFullscreenFooter(t *testing.T) {
 }
 
 func TestBurgerClosesOnEscape(t *testing.T) {
-	a := &burgerApp{open: true, p: BurgerProps{Items: burgerItems}}
+	a := &burgerApp{open: ui.NewSignal(true), p: BurgerProps{Items: burgerItems}}
 	tt := burgerTester(a)
 	settleBurger(tt)
 	tt.Key(0, ui.KeyEscape)
 	settleBurger(tt)
-	if a.open {
+	if a.open.Peek() {
 		t.Error("Escape left the menu open")
 	}
 	if _, ok := tt.Find("Home"); ok {
@@ -145,7 +146,7 @@ func TestBurgerClosesOnEscape(t *testing.T) {
 
 func TestBurgerRowsAlignToTheStart(t *testing.T) {
 	for _, full := range []bool{false, true} {
-		a := &burgerApp{open: true, p: BurgerProps{Items: burgerItems, Fullscreen: full}}
+		a := &burgerApp{open: ui.NewSignal(true), p: BurgerProps{Items: burgerItems, Fullscreen: full}}
 		tt := burgerTester(a)
 		settleBurger(tt)
 		row, _ := tt.AccessByRole(ui.RoleButton, "About")
@@ -153,6 +154,18 @@ func TestBurgerRowsAlignToTheStart(t *testing.T) {
 		start := ui.Rect{X: row.Bounds.X + 8, Y: row.Bounds.Y + 4, W: 24, H: row.Bounds.H - 8}
 		if got := testkit.Ink(tt, 400, start, bg); testkit.Near(got, bg) {
 			t.Errorf("fullscreen %v: nothing at the row's start: want the label there", full)
+		}
+	}
+}
+
+func TestBurgerFollowsExternalOpenState(t *testing.T) {
+	open := ui.NewSignal(false)
+	tt := burgerTester(&burgerApp{open: open, p: BurgerProps{Items: burgerItems}})
+	for _, shown := range []bool{true, false} {
+		open.Set(shown)
+		settleBurger(tt)
+		if tt.HasText("Home") != shown {
+			t.Fatalf("setting open to %v left texts %q", shown, tt.Texts())
 		}
 	}
 }

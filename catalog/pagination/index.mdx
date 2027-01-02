@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import options from './options.go?raw';
 
-`nav.Pagination` keeps the 1-based current page in `*current`, clamped to the pages `Total` and `PageSize` give. Under the pointer an ellipsis turns into a double chevron that jumps 5 pages, or 3 with `ShowLessItems`.
+`nav.Pagination` uses a shared `*ui.Signal[int]` for the 1-based page, clamped to the range from `Total` and `PageSize`. Under the pointer an ellipsis turns into a double chevron that jumps 5 pages, or 3 with `ShowLessItems`.
 
 ## Basic Usage
 

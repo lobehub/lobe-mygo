@@ -1,24 +1,27 @@
 package popover
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/overlay"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var shareOpen bool
-
-func Basic(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	share := action.Button(c, "Share", action.ButtonProps{})
-	overlay.Popover(c, share, &shareOpen, overlay.PopoverProps{Placement: overlay.Bottom}, func() {
-		ui.Column(c).Gap(8).Width(240).Children(func() {
-			ui.Text(c, "Share this page").FontWeight(600)
-			ui.Text(c, "Anyone with the link can view it.").TextColor(tk.TextSecondary)
-			if action.Button(c, "Copy link", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).AlignSelf(ui.End).Clicked() {
-				shareOpen = false
-			}
+func Basic() {
+	tk := theme.TokensOf()
+	// Remount the anchor after copying to close its popover.
+	copied := ui.NewSignal(false)
+	ui.DynamicOn(copied.Get, func(previous bool) {
+		open := ui.NewSignal(false)
+		share := action.Button("Share", action.ButtonProps{})
+		overlay.Popover(share, open, overlay.PopoverProps{Placement: overlay.Bottom}, func() {
+			ui.Column().Style(s.Gap(8), s.Width(240)).Children(func() {
+				ui.Text("Share this page").Style(s.FontWeight(600))
+				ui.Text("Anyone with the link can view it.").Style(s.TextColor(tk.TextSecondary))
+				action.Button("Copy link", action.ButtonProps{Variant: action.Primary, Size: theme.Small}).
+					Style(s.AlignSelf(s.End)).OnClick(func() { copied.Set(!previous) })
+			})
 		})
 	})
 }

@@ -10,7 +10,7 @@ import actionIcon from './action-icon.go?raw';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`overlay.DropdownMenu` builds a menu from `[]overlay.MenuItem` and returns the `Key` of the item chosen in the frame. The trigger is a button without a look: give it one with `action.StyleButton` or `action.StyleActionIcon`. Arrow keys, Home, End, typing and Escape work as in a native menu.
+`overlay.DropdownMenu` builds a menu from `[]overlay.MenuItem` and uses a shared `*ui.Signal[bool]` for its open state. It passes the chosen item's `Key` to `OnChoose`. Style the trigger with `action.StyleButton` or `action.StyleActionIcon`. Arrow keys, Home, End, typing, and Escape work as in a native menu.
 
 ## Basic Usage
 

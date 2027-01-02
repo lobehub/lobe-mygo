@@ -3,6 +3,7 @@ package display
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -17,7 +18,7 @@ const (
 )
 
 type ListItem struct {
-	// Key is what List returns in the frame the item is clicked, and what Active names.
+	// Key identifies the item in OnSelect and Active.
 	Key string
 	// Label is the item's text, on one line; Description shows under it in small type.
 	Label, Description string
@@ -44,6 +45,9 @@ type ListProps struct {
 	Items []ListItem
 	// Active is the Key of the row shown as chosen.
 	Active string
+	// ActiveReader supplies the chosen key as it changes after mounting.
+	// When provided, it takes precedence over Active.
+	ActiveReader ui.Reader[string]
 	// Variant picks the container: Filled tints it and Outlined borders it, both padded by 4.
 	Variant ListVariant
 	// Compact narrows the rows' side padding from 12 to 8.
@@ -52,118 +56,146 @@ type ListProps struct {
 	// their icon or avatar, as a side nav collapsing to a rail: follow its progress for the rows
 	// to slide along with its width.
 	Collapse float32
+	// CollapseReader supplies the current collapse progress when it changes after mounting.
+	// When provided, it takes precedence over Collapse.
+	CollapseReader ui.Reader[float32]
 	// RailWidth is the width the collapsed rows center in: the list's own when zero.
 	RailWidth float32
+	// OnSelect runs when a row is activated.
+	OnSelect func(key string)
 }
 
-var listTransition = ui.ElementTransition{Duration: 150 * time.Millisecond, Ease: motion.EaseOut, Colors: true}
+var listTransition = &ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: motion.EaseOut}, Colors: true}
 
 // List shows rows of navigation or settings, each with an icon, a label, an optional description
-// and extra text; it returns the Key of the row clicked in the frame, or "".
-func List(c *ui.Context, p ListProps) string {
-	tk := theme.TokensOf(c)
-	root := ui.Column(c).Gap(2).AlignSelf(ui.Stretch)
+// and extra text.
+func List(p ListProps) ui.Element {
+	tk := theme.TokensOf()
+	root := ui.Column().Style(s.Gap(2), s.AlignSelf(s.Stretch))
+	active := func() string { return p.Active }
+	if p.ActiveReader != nil {
+		active = p.ActiveReader.Get
+	}
+	collapse := func() float32 { return min(max(p.Collapse, 0), 1) }
+	if p.CollapseReader != nil {
+		collapse = func() float32 { return min(max(p.CollapseReader.Get(), 0), 1) }
+	}
 	switch p.Variant {
 	case ListFilled:
-		root.Padding(4).Radius(tk.BorderRadiusLG).Background(tk.FillQuaternary)
+		root.Style(s.Padding(4), s.Radius(tk.BorderRadiusLG), s.Background(tk.FillQuaternary))
 	case ListOutlined:
-		root.Padding(4).Radius(tk.BorderRadiusLG).Border(1, tk.BorderSecondary)
+		root.Style(s.Padding(4), s.Radius(tk.BorderRadiusLG), s.BorderWidth(1), s.BorderColor(tk.BorderSecondary))
 	}
-	clicked := ""
 	root.Children(func() {
 		for i, it := range p.Items {
 			if it.Divider {
-				ui.Box(c.Key(i)).Height(1).Margin(4, 0).AlignSelf(ui.Stretch).Background(tk.BorderSecondary)
+				ui.Box().Key(i).Style(s.Height(1), s.Margin(4, 0), s.AlignSelf(s.Stretch), s.Background(tk.BorderSecondary))
 				continue
 			}
-			if listRow(c.Key(it.Key), tk, it, it.Key == p.Active, p, root.LayoutBounds().W) {
-				clicked = it.Key
-			}
+			listRow(tk, it, func() bool { return it.Key == active() }, p, collapse)
 		}
 	})
-	return clicked
+	return root
 }
 
-func listRow(c *ui.Context, tk *theme.Tokens, it ListItem, active bool, p ListProps, width float32) bool {
-	clicked := false
-	cell := ui.Box(c).AlignSelf(ui.Stretch)
+func listRow(tk *theme.Tokens, it ListItem, active func() bool, p ListProps, collapse func() float32) {
+	cell := ui.Box().Key(it.Key).Style(s.AlignSelf(s.Stretch))
 	cell.Children(func() {
-		row := ui.ButtonBase(c).Label(it.Label).Disabled(it.Disabled).Row().Gap(12).AlignItems(ui.Center).
-			Justify(ui.Start).MinHeight(32).PaddingY(6).PaddingX(12).Radius(tk.BorderRadius).
-			FontSize(14).AlignSelf(ui.Stretch).Transition(listTransition)
+		row := ui.ButtonBase().Label(it.Label).Disabled(it.Disabled).Style(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Center), s.Justify(s.Start), s.MinHeight(32), s.Padding(6, 12, 6, 12), s.Radius(tk.BorderRadius), s.FontSize(14), s.AlignSelf(s.Stretch)).Style(ui.Animate(listTransition))
 		pad := float32(12)
 		if p.Compact {
 			pad = 8
-			row.PaddingX(8)
+			row.Style(s.Padding(0, 8, 0, 8))
 		}
-		k := min(max(p.Collapse, 0), 1)
-		fg := tk.TextSecondary
-		switch {
-		case it.Disabled:
-			row.Opacity(0.45).Cursor(ui.CursorNotAllowed)
-		case active:
-			fg = tk.Text
-			row.Background(tk.FillSecondary).Cursor(ui.CursorPointer)
-		case row.Hovered():
-			fg = tk.Text
-			row.Background(tk.FillTertiary).Cursor(ui.CursorPointer)
-		default:
-			row.Cursor(ui.CursorPointer)
-		}
+		canCollapse := p.CollapseReader != nil || p.Collapse > 0
+		fg, hover := tk.TextSecondary, tk.Text
 		if it.Danger {
-			fg = tk.Error
+			fg, hover = tk.Error, tk.Error
 		}
-		row.TextColor(fg)
+		row.Style(s.TextColor(fg))
+		if it.Disabled {
+			row.Style(ui.LiveOpacity(0.45)).Style(s.Cursor(s.CursorNotAllowed))
+		} else {
+			row.Style(s.Cursor(s.CursorPointer),
+				s.When(active, s.Background(tk.FillSecondary), s.TextColor(hover)),
+				s.When(func() bool { return !active() }, s.Hover(s.Background(tk.FillTertiary), s.TextColor(hover))))
+		}
 		var lead ui.Element
 		row.Children(func() {
-			lead = ui.Row(c).Shrink(0).Children(func() {
+			lead = ui.Row().Style(s.NoShrink(true)).Children(func() {
 				switch {
 				case it.Avatar != nil:
 					it.Avatar()
 				case it.Icon != nil:
-					ui.Icon(c, it.Icon).FontSize(16)
+					ui.Icon(it.Icon).Style(s.FontSize(16))
 				}
 			})
-			text := ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0)
-			if k > 0 {
-				text.Clip().Opacity(1 - k)
+			text := ui.Column().Style(s.Gap(1), s.Grow(1), s.Basis(0), s.MinWidth(0))
+			if canCollapse {
+				text.Style(s.Dynamic(func() s.Attr {
+					if collapse() > 0 {
+						return s.Overflow(s.Clip)
+					}
+					return s.Of()
+				}), ui.LiveOpacity(func() float32 { return 1 - collapse() }))
 			}
 			text.Children(func() {
-				label := ui.Text(c, it.Label).SingleLine()
-				if active {
-					label.FontWeight(500)
-				}
+				ui.Text(it.Label).Style(s.SingleLine(true), s.When(active, s.FontWeight(500)))
 				if it.Description != "" {
-					ui.Text(c, it.Description).SingleLine().FontSize(12).LineHeight(1.4).TextColor(tk.TextDescription)
+					ui.Text(it.Description).Style(s.SingleLine(true), s.FontSize(12), s.LineHeight(1.4), s.TextColor(tk.TextDescription))
 				}
 			})
-			if it.Extra != "" && k < 1 {
-				ui.Text(c, it.Extra).FontSize(12).TextColor(tk.TextDescription).Shrink(0).Opacity(1 - k)
+			if it.Extra != "" {
+				ui.Show(func() bool { return collapse() < 1 }, func() {
+					ui.Text(it.Extra).Style(s.FontSize(12), s.TextColor(tk.TextDescription), s.NoShrink(true),
+						ui.LiveOpacity(func() float32 { return 1 - collapse() }))
+				})
 			}
 		})
-		if k > 0 {
-			railRow(c, row, lead, k, pad, p.RailWidth, width)
+		if canCollapse {
+			railRow(row, lead, collapse, pad, p.RailWidth, cell.Size())
 		}
-		clicked = row.Clicked()
-		if it.Actions != nil && (it.ShowAction || cell.Hovered() || cell.FocusWithin()) {
-			ui.Row(c).Absolute().Right(8).Top(0).Bottom(0).Gap(4).AlignItems(ui.Center).Children(it.Actions)
+		if p.OnSelect != nil {
+			row.OnClick(func() { p.OnSelect(it.Key) })
+		}
+		if it.Actions != nil {
+			hovered := ui.NewSignal(false)
+			cell.OnHover(hovered.Set)
+			ui.Show(func() bool { return it.ShowAction || hovered.Get() || cell.FocusWithin() }, func() {
+				ui.Row().Style(s.Position(s.Absolute), s.Right(8), s.Top(0), s.Bottom(0), s.Gap(4), s.Align(s.Center)).Children(it.Actions)
+			})
 		}
 	})
-	return clicked
 }
 
-// railRow narrows row toward a square centered in the rail, its lead centered in the square, as
-// k goes to 1. The sizes are those of the last frame, as the rows keep their height.
-func railRow(c *ui.Context, row, lead ui.Element, k, pad, rail, width float32) {
-	sq, glyph := row.LayoutBounds().H, lead.LayoutBounds().W
-	if sq <= 0 || glyph <= 0 || width <= 0 {
-		c.Invalidate()
-		return
-	}
-	if rail <= 0 {
-		rail = width
-	}
-	lerp := func(a, b float32) float32 { return a + (b-a)*k }
-	row.AlignSelf(ui.Start).Width(lerp(width, sq)).Gap(lerp(12, 0)).
-		Margin(0, 0, 0, lerp(0, (rail-sq)/2)).Padding(6, lerp(pad, 0), 6, lerp(pad, (sq-glyph)/2))
+// railRow narrows each row toward a square centered in the rail.
+func railRow(row, lead ui.Element, collapse func() float32, pad, rail float32, cellSize ui.Reader[ui.Size]) {
+	rowSize, leadSize := row.Size(), lead.Size()
+	// A list mounted already collapsed needs its square geometry before
+	// the first layout publishes the row and icon sizes.
+	_, initialHeight := row.MeasureWithin(1e30, 1e30)
+	initialGlyph, _ := lead.MeasureWithin(1e30, 1e30)
+	row.Style(s.Dynamic(func() s.Attr {
+		k := collapse()
+		if k == 0 {
+			return s.Of()
+		}
+		sq, glyph, width := rowSize.Get().Height, leadSize.Get().Width, cellSize.Get().Width
+		if sq == 0 {
+			sq, glyph = initialHeight, initialGlyph
+		}
+		if width <= 0 && k < 1 {
+			return s.Of()
+		}
+		padding := s.Padding(6, lerp(pad, 0, k), 6, lerp(pad, (sq-glyph)/2, k))
+		railWidth := rail
+		if railWidth <= 0 {
+			if k == 1 {
+				return s.Of(s.AlignSelf(s.Center), s.Width(sq), s.Gap(0), padding)
+			}
+			railWidth = width
+		}
+		return s.Of(s.AlignSelf(s.Start), s.Width(lerp(width, sq, k)), s.Gap(lerp(12, 0, k)),
+			s.Margin(0, 0, 0, k*(railWidth-sq)/2), padding)
+	}))
 }

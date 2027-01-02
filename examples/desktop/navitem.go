@@ -1,6 +1,7 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
@@ -12,30 +13,25 @@ type navItemProps struct {
 	active bool
 }
 
-func navItem(c *ui.Context, tk *theme.Tokens, p navItemProps) bool {
-	row := ui.ButtonBase(c).Label(p.label).Row().Height(36).PaddingX(4).Gap(8).AlignItems(ui.Center).
-		Justify(ui.Start).Radius(tk.BorderRadius).Cursor(ui.CursorPointer)
-	hovered := row.Hovered()
+func navItem(tk *theme.Tokens, p navItemProps) ui.Element {
+	row := ui.ButtonBase().Label(p.label).Style(s.Direction(s.Horizontal), s.Height(36), s.Padding(0, 4, 0, 4), s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Radius(tk.BorderRadius), s.Cursor(s.CursorPointer))
 	text, glyph := tk.TextSecondary, tk.TextDescription
-	switch {
-	case p.active && hovered:
-		row.Background(tk.FillSecondary)
-	case p.active, hovered:
-		row.Background(tk.FillTertiary)
-	}
 	if p.active {
 		text, glyph = tk.Text, tk.Text
+		row.Style(s.Background(tk.FillTertiary), s.Hover(s.Background(tk.FillSecondary)))
+	} else {
+		row.Style(s.Hover(s.Background(tk.FillTertiary)))
 	}
 	row.Children(func() {
-		ui.Row(c).Size(28, 28).Shrink(0).Center().TextColor(glyph).Children(func() {
+		ui.Row().Style(s.Width(28), s.Height(28), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.TextColor(glyph)).Children(func() {
 			switch {
 			case p.avatar != nil:
 				p.avatar()
 			case p.icon != nil:
-				ui.Icon(c, p.icon).FontSize(18)
+				ui.Icon(p.icon).Style(s.FontSize(18))
 			}
 		})
-		ui.Text(c, p.label).TextColor(text).SingleLine()
+		ui.Text(p.label).Style(s.TextColor(text), s.SingleLine(true))
 	})
-	return row.Clicked()
+	return row
 }

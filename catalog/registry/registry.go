@@ -2,20 +2,18 @@ package registry
 
 import (
 	"slices"
-
-	"github.com/egoist/mygo/ui"
 )
 
-var demos = map[string]func(c *ui.Context){}
+var demos = map[string]func(){}
 
-func Add(name string, view func(c *ui.Context)) {
+func Add(name string, view func()) {
 	if _, ok := demos[name]; ok {
 		panic("catalog: two demos named " + name)
 	}
 	demos[name] = view
 }
 
-func Get(name string) (func(c *ui.Context), bool) {
+func Get(name string) (func(), bool) {
 	view, ok := demos[name]
 	return view, ok
 }

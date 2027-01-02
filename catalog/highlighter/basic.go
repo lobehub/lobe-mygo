@@ -1,13 +1,14 @@
 package highlighter
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/code"
 )
 
-func Basic(c *ui.Context) {
-	ui.Column(c).Gap(16).Width(560).Children(func() {
-		code.Highlighter(c.Key("go"), goSample, code.HighlighterProps{Language: "go"})
-		code.Highlighter(c.Key("ts"), tsSample, code.HighlighterProps{Language: "ts"})
+func Basic() {
+	ui.Column().Style(s.Gap(16), s.Width(560)).Children(func() {
+		code.Highlighter(goSample, code.HighlighterProps{Language: "go"}).Key("go")
+		code.Highlighter(tsSample, code.HighlighterProps{Language: "ts"}).Key("ts")
 	})
 }

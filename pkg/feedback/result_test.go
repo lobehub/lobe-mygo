@@ -3,6 +3,7 @@ package feedback
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -10,11 +11,11 @@ import (
 
 func TestResultStacksIconTitleAndExtra(t *testing.T) {
 	tk := theme.Light()
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Width(400).Children(func() {
-			Result(c, ResultProps{Status: ResultSuccess, Title: "Payment received", SubTitle: "A receipt is on its way.",
-				Extra: func() { ui.Text(c, "Back home") }})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Width(400)).Children(func() {
+			Result(ResultProps{Status: ResultSuccess, Title: "Payment received", SubTitle: "A receipt is on its way.",
+				Extra: func() { ui.Text("Back home") }})
 		})
 	}, 400, 400)
 	title, ok := tt.Find("Payment received")

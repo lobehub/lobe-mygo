@@ -3,6 +3,7 @@ package upload
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/field"
@@ -10,29 +11,32 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-func Basic(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	root := ui.Column(c).Gap(12).Width(360)
-	files := ui.Local(root, "files", func() []field.File { return nil })
+func Basic() {
+	tk := theme.TokensOf()
+	root := ui.Column().Style(s.Gap(12), s.Width(360))
+	files := ui.NewSignalFunc([]field.File(nil), nil)
 	root.Children(func() {
-		ui.Row(c).Children(func() {
-			up := field.Upload(c, field.UploadProps{Multiple: true, OnFiles: func(f []field.File) { *files = append(*files, f...) }},
+		ui.Row().Children(func() {
+			up := field.Upload(field.UploadProps{Multiple: true, OnFiles: func(f []field.File) { files.Set(append(files.Peek(), f...)) }},
 				func() {
-					ui.Icon(c, lucide.Upload()).FontSize(14)
-					ui.Text(c, "Choose files").SingleLine()
+					ui.Icon(lucide.Upload()).Style(s.FontSize(14))
+					ui.Text("Choose files").Style(s.SingleLine(true))
 				})
-			action.StyleButton(c, up, "", action.ButtonProps{})
+			action.StyleButton(up, "", action.ButtonProps{})
 		})
-		for i, f := range *files {
-			ui.Row(c.Key(i)).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, lucide.File()).FontSize(14).TextColor(tk.TextTertiary)
-				ui.Text(c, f.Name).FontSize(13).SingleLine().Grow(1).MinWidth(0)
-				ui.Text(c, sizeOf(f.Size)).FontSize(12).TextColor(tk.TextTertiary).FontFeatures("tnum")
-				if action.ActionIcon(c, lucide.X(), action.ActionIconProps{Size: theme.Small}).Label("Remove " + f.Name).Clicked() {
-					*files = append((*files)[:i:i], (*files)[i+1:]...)
-				}
-			})
-		}
+		ui.Dynamic(func() {
+			for i, f := range files.Get() {
+				ui.Row().Key(i).Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Icon(lucide.File()).Style(s.FontSize(14), s.TextColor(tk.TextTertiary))
+					ui.Text(f.Name).Style(s.FontSize(13), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+					ui.Text(sizeOf(f.Size)).Style(s.FontSize(12), s.TextColor(tk.TextTertiary), s.FontFeatures("tnum"))
+					action.ActionIcon(lucide.X(), action.ActionIconProps{Size: theme.Small}).Label("Remove " + f.Name).OnClick(func() {
+						current := files.Peek()
+						files.Set(append(current[:i:i], current[i+1:]...))
+					})
+				})
+			}
+		})
 	})
 }
 

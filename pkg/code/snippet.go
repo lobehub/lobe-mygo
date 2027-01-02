@@ -3,6 +3,7 @@ package code
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -25,16 +26,15 @@ type SnippetProps struct {
 
 // Snippet shows a line of code, as a command to run, highlighted and scrolling sideways when long,
 // with a button copying it.
-func Snippet(c *ui.Context, src string, p SnippetProps) ui.Element {
-	tk := theme.TokensOf(c)
+func Snippet(src string, p SnippetProps) ui.Element {
+	tk := theme.TokensOf()
 	src = strings.TrimSpace(src)
-	root := ui.Row(c).AlignItems(ui.Center).Gap(8).Height(38).Padding(0, 8, 0, 12).
-		Radius(tk.BorderRadius).Clip().Role(ui.RoleGroup).Label(groupLabel(c, p.Language))
+	root := ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(38), s.Padding(0, 8, 0, 12), s.Radius(tk.BorderRadius), s.Overflow(s.Clip)).Role(ui.RoleGroup).Label(groupLabel(p.Language))
 	switch p.Variant {
 	case Filled:
-		root.Background(tk.FillTertiary)
+		root.Style(s.Background(tk.FillTertiary))
 	case Outlined:
-		root.Border(1, tk.BorderSecondary)
+		root.Style(s.BorderWidth(1), s.BorderColor(tk.BorderSecondary))
 	}
 	if p.Shadow {
 		tk.Elevate(root, theme.BoxShadowSecondary)
@@ -43,16 +43,13 @@ func Snippet(c *ui.Context, src string, p SnippetProps) ui.Element {
 	if p.Prefix != "" {
 		shown = p.Prefix + " " + src
 	}
-	hl := ui.Local(root, "spans", func() highlighted { return highlighted{} })
-	if hl.src != shown || hl.lang != p.Language || hl.dark != tk.Dark {
-		*hl = highlighted{src: shown, lang: p.Language, dark: tk.Dark, spans: Spans(Theme(tk), p.Language, shown)}
-	}
+	spans := Spans(Theme(tk), p.Language, shown)
 	return root.Children(func() {
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Font("monospace").FontSize(fontSize(p.FontSize)).TabSize(4).Children(func() {
-			ui.RichText(c, hl.spans...)
+		ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1), s.MinWidth(0), s.Font("monospace"), s.FontSize(fontSize(p.FontSize)), s.TabSize(4)).Children(func() {
+			ui.Spans(spans)
 		})
 		if !p.NoCopy {
-			action.CopyButton(c, src, action.CopyButtonProps{Size: theme.Small}).Shrink(0)
+			action.CopyButton(src, action.CopyButtonProps{Size: theme.Small}).Style(s.NoShrink(true))
 		}
 	})
 }

@@ -8,12 +8,12 @@ import (
 )
 
 type metric struct {
-	role       ui.Role
+	role       ui.AccessRole
 	name       string
 	x, y, w, h float32
 }
 
-const any = -1
+const ignoreMetric = -1
 
 func checkMetrics(t *testing.T, tt *ui.Tester, ms []metric) {
 	t.Helper()
@@ -28,7 +28,7 @@ func checkMetrics(t *testing.T, tt *ui.Tester, ms []metric) {
 			label     string
 			got, want float32
 		}{{"x", b.X, m.x}, {"y", b.Y, m.y}, {"w", b.W, m.w}, {"h", b.H, m.h}} {
-			if f.want != any && (f.got-f.want > 0.5 || f.want-f.got > 0.5) {
+			if f.want != ignoreMetric && (f.got-f.want > 0.5 || f.want-f.got > 0.5) {
 				t.Errorf("%s %s = %v, want %v (lobe-chat)", m.name, f.label, f.got, f.want)
 			}
 		}
@@ -48,10 +48,10 @@ func desktopTester(t *testing.T) *ui.Tester {
 func TestTitleBarMatchesLobeChat(t *testing.T) {
 	checkMetrics(t, desktopTester(t), []metric{
 		{ui.RoleButton, "Toggle sidebar", 80, 7, 24, 24},
-		{ui.RoleButton, "Back", any, 7, 24, 24},
+		{ui.RoleButton, "Back", ignoreMetric, 7, 24, 24},
 		{ui.RoleMenuButton, "History", 280 - 8 - 24, 7, 24, 24},
-		{ui.RoleTab, "Home", 280, 6, any, 26},
-		{ui.RoleButton, "New tab", any, 8, 26, 22},
+		{ui.RoleTab, "Home", 280, 6, ignoreMetric, 26},
+		{ui.RoleButton, "New tab", ignoreMetric, 8, 26, 22},
 	})
 	o := windowOptions()
 	if p := o.TrafficLightPosition; p == nil || p.X != 12 || p.Y != 12 {
@@ -73,10 +73,10 @@ func TestTabsMatchLobeChat(t *testing.T) {
 
 func TestSidebarMatchesLobeChat(t *testing.T) {
 	checkMetrics(t, desktopTester(t), []metric{
-		{ui.RoleButton, "Acme", 6, 38 + 8, any, 32},
-		{ui.RoleButton, "Notifications", any, 38 + 10, 28, 28},
-		{ui.RoleButton, "Search", 4, any, 272, 36},
-		{ui.RoleButton, "Help", 8, any, 28.8, 28.8},
+		{ui.RoleButton, "Acme", 6, 38 + 8, ignoreMetric, 32},
+		{ui.RoleButton, "Notifications", ignoreMetric, 38 + 10, 28, 28},
+		{ui.RoleButton, "Search", 4, ignoreMetric, 272, 36},
+		{ui.RoleButton, "Help", 8, ignoreMetric, 28.8, 28.8},
 	})
 	tt := desktopTester(t)
 	a, _ := tt.AccessByRole(ui.RoleButton, "Tasks")
@@ -89,9 +89,9 @@ func TestSidebarMatchesLobeChat(t *testing.T) {
 func TestContentCardMatchesLobeChat(t *testing.T) {
 	tt := desktopTester(t)
 	checkMetrics(t, tt, []metric{
-		{ui.RoleButton, "Customize", any, 38 + 1 + 11, 24, 24},
-		{ui.RoleTab, "Mine", any, any, any, 30},
-		{ui.RoleButton, "Send", any, any, 32, 32},
+		{ui.RoleButton, "Customize", ignoreMetric, 38 + 1 + 11, 24, 24},
+		{ui.RoleTab, "Mine", ignoreMetric, ignoreMetric, ignoreMetric, 30},
+		{ui.RoleButton, "Send", ignoreMetric, ignoreMetric, 32, 32},
 	})
 	if px := tt.Image().RGBAAt(1280-4, 400); px.R < 240 || px.R > 250 {
 		t.Errorf("pixel in the 8 DIP gap right of the card %+v, want the layout background", px)
@@ -106,10 +106,10 @@ func TestWindowAsksForTheSidebarMaterial(t *testing.T) {
 
 func TestComposerMatchesLobeChat(t *testing.T) {
 	checkMetrics(t, desktopTester(t), []metric{
-		{ui.RoleMenuButton, "Mode", any, any, any, 32},
-		{ui.RoleButton, "Attach", any, any, 32, 32},
-		{ui.RoleMenuButton, "Model", any, any, any, 28},
-		{ui.RoleButton, "Send", any, any, 32, 32},
+		{ui.RoleMenuButton, "Mode", ignoreMetric, ignoreMetric, ignoreMetric, 32},
+		{ui.RoleButton, "Attach", ignoreMetric, ignoreMetric, 32, 32},
+		{ui.RoleMenuButton, "Model", ignoreMetric, ignoreMetric, ignoreMetric, 28},
+		{ui.RoleButton, "Send", ignoreMetric, ignoreMetric, 32, 32},
 	})
 }
 

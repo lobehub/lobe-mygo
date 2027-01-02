@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import variants from './variants.go?raw';
 
-`feedback.Progress` takes a percent from 0 to 100; the fill grows to a new one over 300 ms. `ProgressSuccess` and `ProgressException` show a check and a cross instead of the percent.
+`feedback.Progress` takes a percent from 0 to 100. Use `feedback.ProgressValue` with a function that reads a signal to animate changes after mounting. `ProgressSuccess` and `ProgressException` show a check and a cross instead of the percent.
 
 ## Basic Usage
 

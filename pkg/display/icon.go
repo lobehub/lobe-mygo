@@ -3,6 +3,8 @@ package display
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -34,13 +36,14 @@ func iconPixels(s IconSize) float32 {
 	return 0
 }
 
-func Icon(c *ui.Context, svg *ui.SVG, p IconProps) ui.Element {
-	icon := ui.Icon(c, svg)
+func Icon(svg *ui.SVG, p IconProps) ui.Element {
+	icon := ui.Icon(svg)
 	if px := iconPixels(p.Size); px > 0 {
-		icon.FontSize(px)
+		icon.Style(style.FontSize(px))
 	}
 	if p.Spin {
-		icon.Rotate(icon.Loop("spin", time.Second, ui.Linear) * 360)
+		phase := ui.Loop(time.Second, ui.Linear)
+		icon.Style(style.Rotate(func() float32 { return phase.Get() * 360 }))
 	}
 	return icon
 }

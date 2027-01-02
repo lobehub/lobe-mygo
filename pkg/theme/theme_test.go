@@ -3,18 +3,18 @@ package theme
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 func TestMixPremultipliesAlphaAsCSSColorMix(t *testing.T) {
 	cases := []struct {
 		name string
-		got  ui.Color
-		want ui.Color
+		got  s.Color
+		want s.Color
 	}{
-		{"red 10% into transparent keeps its hue", Mix(ui.RGB(255, 0, 0), ui.Transparent, 0.9), ui.Color{R: 255, A: 26}},
-		{"translucent fill 85% with text 15%", Mix(ui.Color{A: 31}, ui.Hex("#1f1f1f"), 0.15), ui.Color{R: 18, G: 18, B: 18, A: 65}},
-		{"opaque 88% with white", Mix(ui.Hex("#000000"), ui.RGB(255, 255, 255), 0.12), ui.RGB(31, 31, 31)},
+		{"red 10% into transparent keeps its hue", Mix(s.RGB(255, 0, 0), s.Transparent, 0.9), s.RGBA(255, 0, 0, 26.0/255)},
+		{"translucent fill 85% with text 15%", Mix(s.RGBA(0, 0, 0, 31.0/255), s.Hex("#1f1f1f"), 0.15), s.RGBA(18, 18, 18, 65.0/255)},
+		{"opaque 88% with white", Mix(s.Hex("#000000"), s.RGB(255, 255, 255), 0.12), s.RGB(31, 31, 31)},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
@@ -44,7 +44,7 @@ func TestThemeMapsLobeTokensOntoMygoTheme(t *testing.T) {
 		th := tk.Theme()
 		checks := []struct {
 			field     string
-			got, want ui.Color
+			got, want s.Color
 		}{
 			{"Background", th.Background, tk.BgLayout},
 			{"Text", th.Text, tk.Text},

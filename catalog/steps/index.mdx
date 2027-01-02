@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import vertical from './vertical.go?raw';
 
-`nav.Steps` finishes the steps before `Current`, puts `Current` in process and leaves the rest waiting; an item's `Status` overrides that, as `StepError` does.
+`nav.Steps` finishes the steps before `Current`, marks `Current` in progress, and leaves the rest waiting. An item's `Status` overrides its derived status. Use `nav.StepsValue` with a function that reads a signal to update the step markers and connectors after mounting.
 
 ## Basic Usage
 

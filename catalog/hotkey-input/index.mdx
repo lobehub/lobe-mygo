@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`field.HotkeyInput` records the keys pressed while it has the focus, written as `display.Hotkey` takes them. A shortcut needs a modifier and one other key; one listed in `Conflicts` is refused. While not focused, buttons reset the shortcut to `ResetValue` and clear it.
+`field.HotkeyInput` records keys into a `*ui.Signal[string]` using the same format as `display.Hotkey`. A shortcut needs a modifier and one other key. Shortcuts in `Conflicts` are rejected. When the field is unfocused, its buttons restore `ResetValue` or clear the shortcut.
 
 ## Basic Usage
 

@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"sync"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type ValidateOn int
@@ -28,8 +30,7 @@ const (
 )
 
 // Form keeps what a form knows besides its values: the values it started from, which fields were
-// touched, their errors and the checks still running. The app edits Values directly, binding its
-// controls to its fields.
+// touched, their errors and the checks still running.
 type Form[T any] struct {
 	Values   T
 	baseline T
@@ -41,6 +42,20 @@ func New[T any](initial T) *Form[T] {
 	return &Form[T]{Values: deepCopy(initial), baseline: deepCopy(initial), host: host{fields: map[string]*fieldState{}}}
 }
 
+// BindValue creates a control's signal from a field of Values. Call it in the Field
+// control builder so Reset can rebuild the signal from the restored value. Use Set
+// on the returned signal to change the mounted control and update the form.
+func BindValue[T comparable](f Host, name string, value *T) *ui.Signal[T] {
+	bound := ui.NewSignal(*value)
+	ui.Watch(bound.Get, func(v, _ T) {
+		if v != *value {
+			*value = v
+			f.formHost().FieldChanged(name)
+		}
+	})
+	return bound
+}
+
 // IsDirty reports whether Values differ from the values the form started from or last submitted.
 func (f *Form[T]) IsDirty() bool { return !reflect.DeepEqual(f.Values, f.baseline) }
 
@@ -48,6 +63,9 @@ func (f *Form[T]) IsDirty() bool { return !reflect.DeepEqual(f.Values, f.baselin
 func (f *Form[T]) Reset() {
 	f.Values = deepCopy(f.baseline)
 	f.clear()
+	if f.resetView != nil {
+		f.resetView()
+	}
 }
 
 // ResetTo makes values the form's new baseline and Values.
@@ -57,38 +75,38 @@ func (f *Form[T]) ResetTo(values T) {
 }
 
 type asyncResult struct {
+	field *fieldState
 	name  string
 	token int
 	err   string
 }
 
 type fieldState struct {
-	p                FieldProps
-	last             any
-	seen, registered bool
-	err, server      string
-	touched, edited  bool
-	focused          bool
-	validating       bool
-	token            int
-	cancel           context.CancelFunc
+	p               FieldProps
+	last            any
+	err, server     string
+	touched, edited bool
+	validating      bool
+	token           int
+	cancel          context.CancelFunc
 }
 
 type host struct {
-	view          viewSettings
-	fields        map[string]*fieldState
-	order         []string
-	submitCount   int
-	submitting    bool
-	changed       bool
-	changePending bool
-	groupFields   int
-	wake          func()
-	mu            sync.Mutex
-	results       []asyncResult
-	dirty         func() bool
-	reset         func()
-	submit        func()
+	view        viewSettings
+	fields      map[string]*fieldState
+	order       []string
+	submitCount int
+	submitting  bool
+	changed     bool
+	groupFields int
+	wake        func()
+	revision    *ui.Signal[int]
+	mu          sync.Mutex
+	results     []asyncResult
+	dirty       func() bool
+	reset       func()
+	resetView   func()
+	submit      func()
 }
 
 type viewSettings struct {
@@ -112,16 +130,32 @@ func (h *host) Error(name string) string {
 	return ""
 }
 
+// Invalid is a reader for whether the named field currently has a validation error.
+// Call it in a Field control builder and pass it to the control's InvalidReader.
+func (h *host) Invalid(name string) ui.Reader[bool] {
+	return ui.NewMemo(func() bool {
+		h.revision.Get()
+		return h.Error(name) != ""
+	})
+}
+
 // SetError shows err under the field named name until its value changes, as a server's answer.
 func (h *host) SetError(name, err string) {
 	fs := h.field(name)
 	fs.server = err
+	h.refresh()
 }
 
 // Validating reports whether a check of the field named name is still running.
 func (h *host) Validating(name string) bool {
 	fs := h.fields[name]
 	return fs != nil && fs.validating
+}
+
+// FieldChanged reports a control's edit after it has written its value. A field with a
+// signal-backed Value getter observes the edit automatically.
+func (h *host) FieldChanged(name string) {
+	h.checkEdit(name, onChange)
 }
 
 func (h *host) field(name string) *fieldState {
@@ -133,6 +167,12 @@ func (h *host) field(name string) *fieldState {
 	return fs
 }
 
+func (h *host) refresh() {
+	if h.revision != nil {
+		h.revision.Set(h.revision.Peek() + 1)
+	}
+}
+
 func (h *host) clear() {
 	for _, fs := range h.fields {
 		if fs.cancel != nil {
@@ -141,6 +181,7 @@ func (h *host) clear() {
 	}
 	h.fields = map[string]*fieldState{}
 	h.submitCount, h.submitting = 0, false
+	h.changed = false
 }
 
 func (h *host) shouldValidate(fs *fieldState, t trigger) bool {
@@ -152,7 +193,7 @@ func (h *host) shouldValidate(fs *fieldState, t trigger) bool {
 	case t == onSubmit || t == onDeps:
 		return true
 	case mode == ValidateChange:
-		return true
+		return t == onChange
 	case mode == ValidateBlur:
 		return t == onBlur
 	case mode == ValidateSubmit:
@@ -177,6 +218,7 @@ func (h *host) run(name string, fs *fieldState) {
 	}
 	fs.validating = false
 	p := fs.p
+	p.Value = fieldValue(p.Value)
 	switch {
 	case p.Required && isEmpty(p.Value):
 		fs.err = p.RequiredText
@@ -207,7 +249,7 @@ func (h *host) run(name string, fs *fieldState) {
 			return
 		}
 		h.mu.Lock()
-		h.results = append(h.results, asyncResult{name: name, token: token, err: err})
+		h.results = append(h.results, asyncResult{field: fs, name: name, token: token, err: err})
 		h.mu.Unlock()
 		if wake != nil {
 			wake()
@@ -221,7 +263,7 @@ func (h *host) drain() {
 	h.results = nil
 	h.mu.Unlock()
 	for _, r := range results {
-		if fs := h.fields[r.name]; fs != nil && fs.token == r.token {
+		if fs := h.fields[r.name]; fs == r.field && fs.token == r.token {
 			fs.err, fs.validating = r.err, false
 		}
 	}
@@ -248,24 +290,34 @@ func (h *host) hasErrors() bool {
 func (h *host) validateAll() {
 	h.submitCount++
 	for _, name := range h.order {
-		fs := h.fields[name]
-		fs.touched = true
-		h.run(name, fs)
+		if fs := h.fields[name]; fs != nil {
+			h.observe(fs)
+			fs.touched = true
+			h.run(name, fs)
+		}
 	}
 }
 
-func (h *host) observe(name string, p FieldProps, focused bool) *fieldState {
-	fs := h.field(name)
-	fs.p, fs.registered = p, true
-	h.order = append(h.order, name)
-	if !fs.seen {
-		fs.seen, fs.last, fs.focused = true, deepCopy(p.Value), focused
-		return fs
+func fieldValue(v any) any {
+	if current, ok := v.(func() any); ok {
+		return current()
 	}
-	if !reflect.DeepEqual(p.Value, fs.last) {
-		fs.last = deepCopy(p.Value)
-		fs.touched, fs.edited, fs.server = true, true, ""
-		h.changed = true
+	return v
+}
+
+func (h *host) register(p FieldProps) *fieldState {
+	fs := h.field(p.Name)
+	fs.p, fs.last = p, deepCopy(fieldValue(p.Value))
+	h.order = append(h.order, p.Name)
+	return fs
+}
+
+func (h *host) checkEdit(name string, when trigger) {
+	fs := h.fields[name]
+	if fs == nil {
+		return
+	}
+	if h.observe(fs) {
 		h.schedule(name, fs, onChange)
 		for other, ofs := range h.fields {
 			if other != name && ofs.touched && contains(ofs.p.Deps, name) {
@@ -273,12 +325,24 @@ func (h *host) observe(name string, p FieldProps, focused bool) *fieldState {
 			}
 		}
 	}
-	if fs.focused && !focused {
+	if when == onBlur {
 		fs.touched = true
 		h.schedule(name, fs, onBlur)
 	}
-	fs.focused = focused
-	return fs
+	if h.wake != nil {
+		h.wake()
+	}
+}
+
+func (h *host) observe(fs *fieldState) bool {
+	value := fieldValue(fs.p.Value)
+	if reflect.DeepEqual(value, fs.last) {
+		return false
+	}
+	fs.last = deepCopy(value)
+	fs.touched, fs.edited, fs.server = true, true, ""
+	h.changed = true
+	return true
 }
 
 func contains(list []string, s string) bool {

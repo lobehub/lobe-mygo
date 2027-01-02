@@ -1,6 +1,7 @@
 package layout
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/internal/l10n"
@@ -27,55 +28,54 @@ type GuideCardProps struct {
 
 // GuideCard is a dismissible tip, as a feature's introduction: a cover, a title and a
 // description; the close button hides it for good.
-func GuideCard(c *ui.Context, p GuideCardProps) ui.Element {
-	tk := theme.TokensOf(c)
-	root := ui.Column(c).Radius(tk.BorderRadiusLG).Clip()
-	closed := ui.Local(root, "closed", func() bool { return false })
-	if *closed {
-		return root.Hidden(true)
-	}
+func GuideCard(p GuideCardProps) ui.Element {
+	tk := theme.TokensOf()
+	root := ui.Column().Style(s.Radius(tk.BorderRadiusLG), s.Overflow(s.Clip))
 	switch p.Variant {
 	case BlockOutlined:
-		root.Border(1, tk.BorderSecondary).Background(tk.BgContainer)
+		root.Style(s.BorderWidth(1), s.BorderColor(tk.BorderSecondary)).Style(s.Background(tk.BgContainer))
 	case BlockBorderless:
 	default:
-		from, to := tk.FillQuaternary, tk.FillTertiary
-		if tk.Dark {
-			from, to = to, from
-		}
-		root.Gradient(from, to, 180)
+		root.Style(s.Dynamic(func() s.Attr {
+			tk := theme.TokensOf()
+			from, to := tk.FillQuaternary, tk.FillTertiary
+			if tk.Dark {
+				from, to = to, from
+			}
+			return ui.GradientFill(ui.LinearGradient{From: from, To: to, Angle: 180})
+		}))
 	}
 	if p.Shadow {
 		tk.Elevate(root, theme.BoxShadowSecondary)
 	}
 	return root.Children(func() {
 		if p.Cover != nil {
-			img := ui.Image(c, p.Cover).Fit(ui.Cover).AlignSelf(ui.Center)
+			img := ui.Image(func() ui.ImageSource { return p.Cover }).Fit(ui.Cover).Style(s.AlignSelf(s.Center))
 			if p.CoverWidth > 0 {
-				img.Width(p.CoverWidth)
+				img.Style(s.Width(p.CoverWidth))
 			} else {
-				img.AlignSelf(ui.Stretch)
+				img.Style(s.Width(s.Fill), s.AlignSelf(s.Stretch))
 			}
 			if p.CoverHeight > 0 {
-				img.Height(p.CoverHeight)
+				img.Style(s.Height(p.CoverHeight))
 			}
 		}
-		ui.Column(c).Padding(16).Gap(8).Children(func() {
+		ui.Column().Style(s.Padding(16), s.Gap(8)).Children(func() {
 			if p.Title != "" {
-				ui.Text(c, p.Title).FontSize(16).FontWeight(700)
+				ui.Text(p.Title).Style(s.FontSize(16), s.FontWeight(700))
 			}
 			if p.Desc != "" {
-				ui.Text(c, p.Desc).TextColor(tk.TextDescription)
+				ui.Text(p.Desc).Style(s.TextColor(tk.TextDescription))
 			}
 		})
 		if !p.NoClose {
-			if action.ActionIcon(c, lucide.X(), action.ActionIconProps{Size: theme.Small}).Label(l10n.Text(c, "close")).
-				Absolute().Top(8).Right(8).Clicked() {
-				*closed = true
+			action.ActionIcon(lucide.X(), action.ActionIconProps{Size: theme.Small}).Label(l10n.Text("close")).
+				Style(s.Position(s.Absolute), s.Top(8), s.Right(8)).OnClick(func() {
+				root.Hidden(true)
 				if p.OnClose != nil {
 					p.OnClose()
 				}
-			}
+			})
 		}
 	})
 }

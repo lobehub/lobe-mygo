@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import variants from './variants.go?raw';
 
-`choice.ToggleGroup` keeps the pressed values in a slice, in the order of the items. One item is pressed at a time, and pressing it again releases it; `Multiple` lets any number be pressed.
+`choice.ToggleGroup` keeps the pressed values in a `*ui.Signal[[]string]`, in the order of the items. One item is pressed at a time, and pressing it again releases it. `Multiple` lets any number be pressed.
 
 ## Basic Usage
 

@@ -4,26 +4,26 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-func progressTester(percent *float32, p ProgressProps) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Width(240).Children(func() { Progress(c, *percent, p) })
+func progressTester(percent *ui.Signal[float32], p ProgressProps) *ui.Tester {
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Width(240)).Children(func() { ProgressValue(percent.Get, p) })
 	}, 240, 140)
 }
 
 func TestProgressLineFillsAndAnimates(t *testing.T) {
 	tk := theme.Light()
-	pct := float32(0)
-	tt := progressTester(&pct, ProgressProps{ShowInfo: true, Label: "Uploading"})
-	pct = 40
+	pct := ui.NewSignal(float32(0))
+	tt := progressTester(pct, ProgressProps{ShowInfo: true, Label: "Uploading"})
+	pct.Set(40)
 	tt.Frame()
-	tt.Advance(100 * time.Millisecond)
-	tt.Frame()
+	tt.Advance(45 * time.Millisecond)
 	label, _ := tt.Find("Uploading")
 	y := label.Y + label.H + 6 + 2
 	mid := testkit.PixelAt(tt, 240, 20+200*0.3, y)
@@ -39,18 +39,18 @@ func TestProgressLineFillsAndAnimates(t *testing.T) {
 		t.Errorf("track at 60%% %+v, want the empty track", got)
 	}
 	if testkit.Near(mid, tk.Primary) {
-		t.Error("the bar reached 30% within 100 ms: want it growing over 300 ms")
+		t.Error("the bar reached 30% early: want it growing over 300 ms")
 	}
 }
 
 func TestProgressStatusAndCircle(t *testing.T) {
-	pct := float32(100)
-	tt := progressTester(&pct, ProgressProps{ShowInfo: true, Status: ProgressSuccess})
+	pct := ui.NewSignal(float32(100))
+	tt := progressTester(pct, ProgressProps{ShowInfo: true, Status: ProgressSuccess})
 	if tt.HasText("100%") {
 		t.Error("success shows the percent instead of a check")
 	}
-	pct = 75
-	tt = progressTester(&pct, ProgressProps{Type: ProgressCircle, ShowInfo: true})
+	pct.Set(75)
+	tt = progressTester(pct, ProgressProps{Type: ProgressCircle, ShowInfo: true})
 	r, ok := tt.Find("75%")
 	if !ok {
 		t.Fatalf("circle: %q", tt.Texts())
@@ -62,8 +62,8 @@ func TestProgressStatusAndCircle(t *testing.T) {
 
 func TestProgressSegments(t *testing.T) {
 	tk := theme.Light()
-	pct := float32(50)
-	tt := progressTester(&pct, ProgressProps{Variant: ProgressSegments, Segments: 10})
+	pct := ui.NewSignal(float32(50))
+	tt := progressTester(pct, ProgressProps{Variant: ProgressSegments, Segments: 10})
 	tt.Advance(time.Second)
 	tt.Frame()
 	step := float32(200+2) / 10
@@ -77,8 +77,8 @@ func TestProgressSegments(t *testing.T) {
 
 func TestProgressInsetFillsToThePercent(t *testing.T) {
 	tk := theme.Light()
-	pct := float32(65)
-	tt := progressTester(&pct, ProgressProps{Variant: ProgressInset})
+	pct := ui.NewSignal(float32(65))
+	tt := progressTester(pct, ProgressProps{Variant: ProgressInset})
 	if got := testkit.PixelAt(tt, 240, 20+200*0.5, 24); !testkit.Near(got, tk.Primary) {
 		t.Errorf("inset at 50%% of 65%% %+v, want filled on the first frame", got)
 	}

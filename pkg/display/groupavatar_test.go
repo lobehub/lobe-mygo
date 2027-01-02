@@ -3,20 +3,21 @@ package display
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 var (
-	gaRed    = ui.RGB(230, 30, 30)
-	gaGreen  = ui.RGB(30, 200, 60)
-	gaBlue   = ui.RGB(30, 80, 230)
-	gaYellow = ui.RGB(240, 200, 20)
-	gaPurple = ui.RGB(140, 40, 200)
+	gaRed    = s.RGB(230, 30, 30)
+	gaGreen  = s.RGB(30, 200, 60)
+	gaBlue   = s.RGB(30, 80, 230)
+	gaYellow = s.RGB(240, 200, 20)
+	gaPurple = s.RGB(140, 40, 200)
 )
 
-func gaItems(colors ...ui.Color) []GroupAvatarItem {
+func gaItems(colors ...s.Color) []GroupAvatarItem {
 	items := make([]GroupAvatarItem, len(colors))
 	for i, col := range colors {
 		items[i] = GroupAvatarItem{Avatar: " ", Background: col, Fallback: AvatarText}
@@ -25,13 +26,13 @@ func gaItems(colors ...ui.Color) []GroupAvatarItem {
 }
 
 func groupTester(p GroupAvatarProps) (*ui.Tester, ui.Rect) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).AlignItems(ui.Start).Children(func() {
-			GroupAvatar(c, p).Label("group")
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Align(s.Start)).Children(func() {
+			GroupAvatar(p).Label("group")
 		})
 	}, 300, 200)
-	info, _ := tt.Access("group")
+	info, _ := tt.AccessNamed("group")
 	return tt, info.Bounds
 }
 
@@ -40,10 +41,10 @@ func TestGroupAvatarTwoByTwo(t *testing.T) {
 	if b.W != 64 || b.H != 64 {
 		t.Fatalf("bounds %+v, want 64 square", b)
 	}
-	at := func(x, y float32) ui.Color { return testkit.PixelAt(tt, 300, b.X+x, b.Y+y) }
+	at := func(x, y float32) s.Color { return testkit.PixelAt(tt, 300, b.X+x, b.Y+y) }
 	for _, k := range []struct {
 		x, y float32
-		col  ui.Color
+		col  s.Color
 	}{{18, 18, gaRed}, {46, 18, gaGreen}, {18, 46, gaBlue}, {46, 46, gaYellow}} {
 		if got := at(k.x, k.y); !testkit.Near(got, k.col) {
 			t.Errorf("avatar at %v,%v is %+v, want %+v", k.x, k.y, got, k.col)
@@ -68,7 +69,7 @@ func TestGroupAvatarTwoByTwo(t *testing.T) {
 
 func TestGroupAvatarAutoGridGoesThreeByThree(t *testing.T) {
 	tt, b := groupTester(GroupAvatarProps{Size: 64, Grid: GroupGridAuto, Avatars: gaItems(gaRed, gaGreen, gaBlue, gaYellow, gaPurple)})
-	at := func(x, y float32) ui.Color { return testkit.PixelAt(tt, 300, b.X+x, b.Y+y) }
+	at := func(x, y float32) s.Color { return testkit.PixelAt(tt, 300, b.X+x, b.Y+y) }
 	if got := at(14, 22); !testkit.Near(got, gaRed) {
 		t.Errorf("first cell %+v, want red", got)
 	}
@@ -82,7 +83,7 @@ func TestGroupAvatarAutoGridGoesThreeByThree(t *testing.T) {
 
 func TestGroupAvatarSingleFillsMost(t *testing.T) {
 	tt, b := groupTester(GroupAvatarProps{Size: 64, Avatars: gaItems(gaRed)})
-	at := func(x, y float32) ui.Color { return testkit.PixelAt(tt, 300, b.X+x, b.Y+y) }
+	at := func(x, y float32) s.Color { return testkit.PixelAt(tt, 300, b.X+x, b.Y+y) }
 	if got := at(9, 32); !testkit.Near(got, gaRed) {
 		t.Errorf("left edge %+v, want the one avatar 51 DIPs wide", got)
 	}

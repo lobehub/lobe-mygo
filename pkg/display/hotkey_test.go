@@ -9,7 +9,7 @@ import (
 )
 
 func hotkeyTester(keys string, p HotkeyProps) *ui.Tester {
-	return ui.NewTester(testkit.Centered(func(c *ui.Context) { Hotkey(c, keys, p) }), 300, 100)
+	return ui.NewTester(testkit.Centered(func() { Hotkey(keys, p) }), 300, 100)
 }
 
 func TestHotkeyNamesKeysForThePlatform(t *testing.T) {

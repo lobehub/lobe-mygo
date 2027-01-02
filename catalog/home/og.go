@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"sync"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,13 +43,13 @@ var bangs = []struct {
 	tilt  float32
 }{{"#589CBC", 7}, {"#E67183", 9}, {"#40A844", 4}, {"#B2913B", 11}, {"#7777AA", -8}}
 
-func bangMarks(c *ui.Context, k float32) {
-	ui.Row(c).Gap(7 * k).Children(func() {
+func bangMarks(k float32) {
+	ui.Row().Style(s.Gap(7 * k)).Children(func() {
 		for i, b := range bangs {
-			color := ui.Hex(b.color)
-			ui.Column(c.Key(i)).Gap(5 * k).AlignItems(ui.Center).Rotate(b.tilt).Children(func() {
-				ui.Box(c).Size(14*k, 46*k).Radius(2 * k).Background(color)
-				ui.Box(c).Size(14*k, 13*k).Radius(2 * k).Background(color)
+			color := s.Hex(b.color)
+			ui.Column().Key(i).Style(s.Gap(5*k), s.Align(s.Center)).Style(s.Rotate(b.tilt)).Children(func() {
+				ui.Box().Style(s.Width(14*k), s.Height(46*k), s.Radius(2*k), s.Background(color))
+				ui.Box().Style(s.Width(14*k), s.Height(13*k), s.Radius(2*k), s.Background(color))
 			})
 		}
 	})
@@ -56,41 +57,41 @@ func bangMarks(c *ui.Context, k float32) {
 
 // OG is the site's social preview, after lobe-ui's: the name and promise on the left over an
 // illustration of the LobeHub mascot juggling MyGo's five marks.
-func OG(c *ui.Context) {
-	ui.Box(c).Fill().Background(ui.Hex("#050505")).Clip().Children(func() {
-		ui.Image(c, ogArt()).Absolute().Left(0).Top(0).Size(1280, 640).Label("art")
-		ogText(c)
+func OG() {
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#050505")), s.Overflow(s.Clip)).Children(func() {
+		ui.Image(ogArt).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(1280), s.Height(640)).Label("art")
+		ogText()
 	})
 }
 
 // Banner is the README's header, after lobe-ui's: the social card's text over a wider cut of the
 // art, on a rounded card whose corners stay transparent.
-func Banner(c *ui.Context) {
-	ui.Box(c).Size(1474, 602).Radius(24).Background(ui.Hex("#050505")).Clip().Children(func() {
-		ui.Image(c, bannerArt()).Absolute().Left(0).Top(0).Size(1474, 602).Label("banner-art")
-		ogText(c)
-		ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(24).Border(1, ui.RGBA(255, 255, 255, 0.12)).IgnoreInput(true)
+func Banner() {
+	ui.Box().Style(s.Width(1474), s.Height(602), s.Radius(24), s.Background(s.Hex("#050505")), s.Overflow(s.Clip)).Children(func() {
+		ui.Image(bannerArt).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(1474), s.Height(602)).Label("banner-art")
+		ogText()
+		ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0), s.Radius(24), s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.12))).IgnoreInput(true)
 	})
 }
 
-func ogText(c *ui.Context) {
-	white, grey := ui.Hex("#FFFFFF"), ui.Hex("#9B9BA1")
-	ui.Column(c).Absolute().Left(64).Top(104).Children(func() {
-		ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-			ui.Image(c, logo()).Size(56, 56)
-			ui.Text(c, "/").FontSize(40).TextColor(ui.Hex("#5A5A60"))
-			bangMarks(c, 0.62)
-			ui.Text(c, "lobe-mygo").Font("Menlo").FontSize(34).FontWeight(700).TextColor(white)
+func ogText() {
+	white, grey := s.Hex("#FFFFFF"), s.Hex("#9B9BA1")
+	ui.Column().Style(s.Position(s.Absolute), s.Left(64), s.Top(104)).Children(func() {
+		ui.Row().Style(s.Gap(16), s.Align(s.Center)).Children(func() {
+			ui.Image(logo).Style(s.Width(56), s.Height(56))
+			ui.Text("/").Style(s.FontSize(40), s.TextColor(s.Hex("#5A5A60")))
+			bangMarks(0.62)
+			ui.Text("lobe-mygo").Style(s.Font("Menlo"), s.FontSize(34), s.FontWeight(700), s.TextColor(white))
 		})
 	})
-	ui.Column(c).Absolute().Left(64).Top(222).Children(func() {
+	ui.Column().Style(s.Position(s.Absolute), s.Left(64), s.Top(222)).Children(func() {
 		for i, line := range ogHeadline {
-			ui.Text(c.Key(i), line).Font("Helvetica Neue").FontSize(76).FontWeight(700).LetterSpacing(-1.5).LineHeight(1.12).TextColor(white)
+			ui.Text(line).Key(i).Style(s.Font("Helvetica Neue"), s.FontSize(76), s.FontWeight(700), s.LetterSpacing(-1.5), s.LineHeight(1.12), s.TextColor(white))
 		}
 	})
-	ui.Column(c).Absolute().Left(64).Top(486).Children(func() {
+	ui.Column().Style(s.Position(s.Absolute), s.Left(64), s.Top(486)).Children(func() {
 		for i, line := range ogDescription {
-			ui.Text(c.Key(i), line).FontSize(23).LineHeight(1.5).TextColor(grey)
+			ui.Text(line).Key(i).Style(s.FontSize(23), s.LineHeight(1.5), s.TextColor(grey))
 		}
 	})
 }

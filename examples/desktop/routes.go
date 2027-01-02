@@ -13,14 +13,14 @@ type text func(m locales.Messages) string
 type route struct {
 	title  text
 	icon   func() *ui.SVG
-	view   func(c *ui.Context)
-	header func(c *ui.Context)
+	view   func()
+	header func()
 	empty  [2]text
 }
 
-func tr(c *ui.Context) locales.Messages { return locales.In(c.Locale()) }
+func tr() locales.Messages { c := ui.Current(); return locales.In(c.Locale()) }
 
-func (r route) label(c *ui.Context) string { return r.title(tr(c)) }
+func (r route) label() string { return r.title(tr()) }
 
 const pagePrefix = "page:"
 
@@ -46,9 +46,9 @@ func routeOf(key string) route {
 		return route{
 			title: func(locales.Messages) string { return name },
 			icon:  lucide.Hash,
-			view: func(c *ui.Context) {
-				m := tr(c)
-				placeholderPage(c, name, m.EmptyPageTitle(name), m.EmptyPageHint(name), lucide.Hash())
+			view: func() {
+				m := tr()
+				placeholderPage(name, m.EmptyPageTitle(name), m.EmptyPageHint(name), lucide.Hash())
 			},
 		}
 	}
@@ -57,9 +57,9 @@ func routeOf(key string) route {
 		return routeOf(routeHome)
 	}
 	if r.view == nil {
-		r.view = func(c *ui.Context) {
-			m := tr(c)
-			placeholderPage(c, r.title(m), r.empty[0](m), r.empty[1](m), r.icon())
+		r.view = func() {
+			m := tr()
+			placeholderPage(r.title(m), r.empty[0](m), r.empty[1](m), r.icon())
 		}
 	}
 	return r

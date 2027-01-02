@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -15,18 +16,18 @@ type springRun struct {
 
 func runSpring(t *testing.T, a ui.Animation, total time.Duration) springRun {
 	t.Helper()
-	var target float32
-	var value float32
-	tt := ui.NewTester(func(c *ui.Context) {
-		box := ui.Box(c).Size(10, 10)
-		value = box.AnimateTo("v", target, a)
+	target := ui.NewSignal(float32(0))
+	var value *ui.Animated
+	tt := ui.NewTester(func() {
+		value = ui.AnimateTo(target.Get, a)
+		ui.Box().Style(s.Width(10), s.Height(10))
 	}, 50, 50)
-	target = 1
+	target.Set(1)
 	tt.Frame()
-	run := springRun{step: 4 * time.Millisecond}
+	run := springRun{step: 16 * time.Millisecond}
 	for elapsed := time.Duration(0); elapsed < total; elapsed += run.step {
-		tt.Advance(run.step)
-		run.values = append(run.values, value)
+		tt.Frame()
+		run.values = append(run.values, value.Peek())
 	}
 	return run
 }

@@ -1,6 +1,7 @@
 package floatingpanel
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
@@ -21,51 +22,53 @@ var steps = []string{
 	"Running the suite",
 }
 
-type state struct {
-	open   bool
-	corner int
-	draft  string
-}
-
-func Basic(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	root := ui.Column(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Padding(24).Gap(16)
-	st := ui.Local(root, "panel", func() state { return state{open: true} })
+func Basic() {
+	tk := theme.TokensOf()
+	root := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Padding(24), style.Gap(16))
+	corner, draft := ui.NewSignal(0), ui.NewSignal("")
+	placement := ui.NewSignal(placements[corner.Peek()])
+	open := ui.NewSignal(true)
 	root.Children(func() {
-		ui.Text(c, "Task detail workspace").FontSize(18).FontWeight(700)
-		ui.Text(c, "Open a run panel beside the task; the page stays usable while it shows.").TextColor(tk.TextSecondary)
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			if action.Button(c, "Open run panel", action.ButtonProps{Variant: action.Primary}).Clicked() {
-				st.open = true
-			}
-			action.Segmented(c, &st.corner, []string{"Bottom right", "Bottom left", "Top right", "Top left"}, action.SegmentedProps{})
+		ui.Text("Task detail workspace").Style(style.FontSize(18), style.FontWeight(700))
+		ui.Text("Open a run panel beside the task; the page stays usable while it shows.").Style(style.TextColor(tk.TextSecondary))
+		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+			action.Button("Open run panel", action.ButtonProps{Variant: action.Primary}).OnClick(func() {
+				open.Set(true)
+			})
+			action.Segmented(corner, []string{"Bottom right", "Bottom left", "Top right", "Top left"}, action.SegmentedProps{}).
+				OnChange(func() {
+					placement.Set(placements[corner.Peek()])
+					open.Set(true)
+				})
 		})
 	})
-	feedback.FloatingPanel(c, &st.open, feedback.FloatingPanelProps{
-		Title:     "Agent run",
-		Placement: placements[st.corner],
-		Width:     420,
-		Actions: func() {
-			action.ActionIcon(c, lucide.RotateCw(), action.ActionIconProps{Title: "Rerun", Size: theme.Small})
-		},
-		Footer: func() {
-			ui.Box(c).Grow(1).Children(func() {
-				field.Input(c, &st.draft, field.InputProps{Placeholder: "Ask a follow-up"})
-			})
-			action.Button(c, "Send", action.ButtonProps{Variant: action.Primary})
-		},
-	}, func() {
-		ui.Column(c).Padding(16).Gap(12).Children(func() {
-			for i, s := range steps {
-				ui.Row(c.Key(i)).Gap(8).AlignItems(ui.Center).Children(func() {
-					icon, color := lucide.CircleCheck(), tk.Success
-					if i == len(steps)-1 {
-						icon, color = lucide.LoaderCircle(), tk.TextTertiary
-					}
-					ui.Icon(c, icon).FontSize(16).TextColor(color)
-					ui.Text(c, s)
+	ui.DynamicOn(placement.Get, func(at feedback.FloatingPanelPlacement) {
+		feedback.FloatingPanel(open, feedback.FloatingPanelProps{
+			Title:     "Agent run",
+			Placement: at,
+			Width:     420,
+			Actions: func() {
+				action.ActionIcon(lucide.RotateCw(), action.ActionIconProps{Title: "Rerun", Size: theme.Small})
+			},
+			Footer: func() {
+				ui.Box().Style(style.Grow(1)).Children(func() {
+					field.Input(draft, field.InputProps{Placeholder: "Ask a follow-up"})
 				})
-			}
+				action.Button("Send", action.ButtonProps{Variant: action.Primary})
+			},
+		}, func() {
+			ui.Column().Style(style.Padding(16), style.Gap(12)).Children(func() {
+				for i, s := range steps {
+					ui.Row().Key(i).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+						icon, color := lucide.CircleCheck(), tk.Success
+						if i == len(steps)-1 {
+							icon, color = lucide.LoaderCircle(), tk.TextTertiary
+						}
+						ui.Icon(icon).Style(style.FontSize(16), style.TextColor(color))
+						ui.Text(s)
+					})
+				}
+			})
 		})
 	})
 }

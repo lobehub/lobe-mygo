@@ -1,6 +1,7 @@
 package upload
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/field"
@@ -11,31 +12,35 @@ type picture struct {
 	src  ui.ImageSource
 }
 
-func Dragger(c *ui.Context) {
-	root := ui.Column(c).Gap(16).Width(420)
-	pics := ui.Local(root, "pics", func() []picture { return nil })
+func Dragger() {
+	root := ui.Column().Style(s.Gap(16), s.Width(420))
+	pics := ui.NewSignalFunc([]picture(nil), nil)
 	root.Children(func() {
-		field.Upload(c, field.UploadProps{
+		field.Upload(field.UploadProps{
 			Dragger: true, Multiple: true, MaxCount: 6, Accept: "image/*",
 			Description: "PNG, JPG or GIF, up to 6 at once",
 			OnFiles: func(files []field.File) {
+				current := pics.Peek()
 				for _, f := range files {
 					data, err := f.ReadAll()
 					if err != nil {
 						continue
 					}
 					if img, err := ui.DecodeImage(data); err == nil {
-						*pics = append(*pics, picture{f.Name, img})
+						current = append(current, picture{f.Name, img})
 					}
 				}
+				pics.Set(current)
 			},
 		}, nil)
-		if len(*pics) > 0 {
-			display.ImageGroup(c, func(g *display.ImageGallery) {
-				for i, p := range *pics {
-					display.Image(c.Key(i), p.src, display.ImageProps{Size: 64, Alt: p.name, Gallery: g})
-				}
-			}).Row().Wrap().Gap(8)
-		}
+		ui.Show(func() bool { return len(pics.Get()) > 0 }, func() {
+			display.ImageGroup(func(g *display.ImageGallery) {
+				ui.Dynamic(func() {
+					for i, p := range pics.Get() {
+						display.Image(p.src, display.ImageProps{Size: 64, Alt: p.name, Gallery: g}).Key(i)
+					}
+				})
+			}).Style(s.Direction(s.Horizontal)).Style(s.Wrap(true)).Style(s.Gap(8))
+		})
 	})
 }

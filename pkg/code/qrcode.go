@@ -1,6 +1,7 @@
 package code
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
 	"github.com/lobehub/lobe-mygo/pkg/internal/l10n"
@@ -36,16 +37,16 @@ type QRCodeProps struct {
 	// Size is the code's width and height, without its 16 DIPs of padding: 160 DIPs when zero.
 	Size float32
 	// Color colors the modules: black when zero.
-	Color ui.Color
+	Color style.Color
 	// Background fills the card behind them: white when zero.
-	Background ui.Color
+	Background style.Color
 	// NoBorder leaves out the hairline around the card.
 	NoBorder bool
 	// ErrorLevel is how much of the code may be damaged and still read; an Icon raises it to H.
 	ErrorLevel QRLevel
 	// Icon builds a logo in a circle over the middle of the code, a fifth of its size, the
 	// modules under it left out.
-	Icon func(c *ui.Context)
+	Icon func()
 	// Status covers an expired code or one being fetched.
 	Status QRStatus
 	// OnRefresh adds a Refresh button to an expired code.
@@ -101,57 +102,44 @@ func qrPathAt(grid [][]bool, hole int, atX, atY func(k int) float32) *ui.Path {
 	return path
 }
 
-type qrState struct {
-	value string
-	level QRLevel
-	icon  bool
-	grid  [][]bool
-	hole  int
-	drawn struct {
-		r     ui.Rect
-		scale float32
-		path  *ui.Path
-	}
-}
-
 // QRCode shows value as a QR code on a white card, as a link to scan or a login to approve.
-func QRCode(c *ui.Context, value string, p QRCodeProps) ui.Element {
-	tk := theme.TokensOf(c)
+func QRCode(value string, p QRCodeProps) ui.Element {
+	tk := theme.TokensOf()
 	size := p.Size
 	if size <= 0 {
 		size = 160
 	}
 	ink, paper := p.Color, p.Background
-	if ink == (ui.Color{}) {
-		ink = ui.RGB(0, 0, 0)
+	if ink == (style.Color{}) {
+		ink = style.RGB(0, 0, 0)
 	}
-	if paper == (ui.Color{}) {
-		paper = ui.RGB(255, 255, 255)
+	if paper == (style.Color{}) {
+		paper = style.RGB(255, 255, 255)
 	}
-	root := ui.Box(c).Padding(16).Radius(16).Background(paper).Shrink(0)
+	root := ui.Box().Style(style.Padding(16), style.Radius(16), style.Background(paper), style.NoShrink(true))
 	if !p.NoBorder {
-		root.InsetShadow(0, 0, 0, 1, tk.BorderSecondary)
+		root.Style(style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 1, Color: tk.BorderSecondary, Inset: true}))
 	}
-	st := ui.Local(root, "qr", func() qrState { return qrState{} })
 	icon := p.Icon != nil
-	if st.grid == nil || st.value != value || st.level != p.ErrorLevel || st.icon != icon {
-		grid := qrModules(value, p.ErrorLevel, icon)
-		hole := 0
-		if icon {
-			hole = int(float32(len(grid))*qrIconRatio+0.999) | 1
-		}
-		*st = qrState{value: value, level: p.ErrorLevel, icon: icon, grid: grid, hole: hole}
+	grid := qrModules(value, p.ErrorLevel, icon)
+	hole := 0
+	if icon {
+		hole = int(float32(len(grid))*qrIconRatio+0.999) | 1
+	}
+	var d struct {
+		r     ui.Rect
+		scale float32
+		path  *ui.Path
 	}
 	return root.Children(func() {
-		code := ui.Box(c).Size(size, size).Role(ui.RoleImage).Label(value)
-		if len(st.grid) > 0 {
+		code := ui.Box().Style(style.Width(size), style.Height(size)).Role(ui.RoleImage).Label(value)
+		if len(grid) > 0 {
 			code.Draw(func(pt *ui.Painter, r ui.Rect) {
-				d := &st.drawn
 				if d.path == nil || d.r != r || d.scale != pt.Scale() {
-					s, unit := pt.Scale(), r.W/float32(len(st.grid))
+					s, unit := pt.Scale(), r.W/float32(len(grid))
 					snap := func(v float32) float32 { return float32(int(v*s+0.5)) / s }
 					d.r, d.scale = r, s
-					d.path = qrPathAt(st.grid, st.hole,
+					d.path = qrPathAt(grid, hole,
 						func(k int) float32 { return snap(r.X + float32(k)*unit) },
 						func(k int) float32 { return snap(r.Y + float32(k)*unit) })
 				}
@@ -160,39 +148,36 @@ func QRCode(c *ui.Context, value string, p QRCodeProps) ui.Element {
 		}
 		if icon {
 			d := size * qrIconRatio
-			ui.Box(c).Size(d, d).Absolute().Left(16+(size-d)/2).Top(16+(size-d)/2).Radius(d/2).Clip().
-				Shadow(0, 0, 0, 4, ui.RGB(255, 255, 255)).Children(func() { p.Icon(c) })
+			ui.Box().Style(style.Width(d), style.Height(d), style.Position(style.Absolute), style.Left(16+(size-d)/2), style.Top(16+(size-d)/2), style.Radius(d/2), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 4, Color: style.RGB(255, 255, 255)})).Children(func() { p.Icon() })
 		}
 		switch p.Status {
 		case QRLoading:
-			qrOverlay(c).Children(func() {
-				feedback.Spin(c, feedback.SpinProps{}, nil).Label(l10n.Text(c, "loading")).AlignSelf(ui.Center).TextColor(ui.Hex("#666666"))
+			qrOverlay().Children(func() {
+				feedback.Spin(feedback.SpinProps{}, nil).Label(l10n.Text("loading")).Style(style.AlignSelf(style.Center)).Style(style.TextColor(style.Hex("#666666")))
 			})
 		case QRExpired:
-			qrOverlay(c).Children(func() {
-				ui.Text(c, l10n.Text(c, "qrExpired")).FontSize(17).FontWeight(600)
+			qrOverlay().Children(func() {
+				ui.Text(l10n.Text("qrExpired")).Style(style.FontSize(17), style.FontWeight(600))
 				if p.OnRefresh != nil {
-					qrRefresh(c, p.OnRefresh)
+					qrRefresh(p.OnRefresh)
 				}
 			})
 		}
 	})
 }
 
-func qrOverlay(c *ui.Context) ui.Element {
-	return ui.Column(c).Absolute().Left(0).Right(0).Top(0).Bottom(0).Radius(16).Gap(12).
-		AlignItems(ui.Center).Justify(ui.Center).Background(ui.RGBA(255, 255, 255, 0.95)).TextColor(ui.Hex("#080808"))
+func qrOverlay() ui.Element {
+	return ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0), style.Radius(16), style.Gap(12), style.Align(style.Center), style.Justify(style.Center), style.Background(style.RGBA(255, 255, 255, 0.95)), style.TextColor(style.Hex("#080808")))
 }
 
-func qrRefresh(c *ui.Context, onRefresh func()) {
-	refresh := l10n.Text(c, "refresh")
-	b := ui.ButtonBase(c).Label(refresh).Row().Gap(6).AlignItems(ui.Center).Height(32).PaddingX(14).Radius(999).
-		Background(ui.Hex("#080808")).TextColor(ui.RGB(255, 255, 255)).FontSize(13).FontWeight(500).Cursor(ui.CursorPointer)
-	if b.Clicked() {
+func qrRefresh(onRefresh func()) {
+	refresh := l10n.Text("refresh")
+	b := ui.ButtonBase().Label(refresh).Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Height(32), style.Padding(0, 14, 0, 14), style.Radius(999), style.Background(style.Hex("#080808")), style.TextColor(style.RGB(255, 255, 255)), style.FontSize(13), style.FontWeight(500), style.Cursor(style.CursorPointer))
+	b.OnClick(func() {
 		onRefresh()
-	}
+	})
 	b.Children(func() {
-		ui.Icon(c, lucide.RotateCw()).FontSize(14)
-		ui.Text(c, refresh)
+		ui.Icon(lucide.RotateCw()).Style(style.FontSize(14))
+		ui.Text(refresh)
 	})
 }

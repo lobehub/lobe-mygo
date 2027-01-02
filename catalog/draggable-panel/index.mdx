@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import placement from './placement.go?raw';
 
-`layout.DraggablePanel` keeps its size in a `*float32` and its state in a `*bool`. The seam lights up as the pointer nears it and turns primary while dragging; the button on it collapses the panel, whose content slides out at its own width rather than squeezing.
+`layout.DraggablePanel` shares a `*ui.Signal[float32]` for size and a `*ui.Signal[bool]` for whether it is expanded. The seam lights up as the pointer nears it and turns primary while dragging. Its button collapses the panel, and the content slides out at its own width.
 
 ## Basic Usage
 

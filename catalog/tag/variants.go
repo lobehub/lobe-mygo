@@ -1,11 +1,12 @@
 package tag
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 )
 
-func Variants(c *ui.Context) {
+func Variants() {
 	variants := []struct {
 		name    string
 		variant display.TagVariant
@@ -16,9 +17,9 @@ func Variants(c *ui.Context) {
 		{"Solid", display.TagSolid},
 	}
 	for _, color := range []display.TagColor{"", display.TagBlue, display.TagError} {
-		ui.Row(c).Gap(8).Children(func() {
+		ui.Row().Style(s.Gap(8)).Children(func() {
 			for _, v := range variants {
-				display.Tag(c, v.name, display.TagProps{Variant: v.variant, Color: color})
+				display.Tag(v.name, display.TagProps{Variant: v.variant, Color: color})
 			}
 		})
 	}

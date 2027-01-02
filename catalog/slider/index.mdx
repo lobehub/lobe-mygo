@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`choice.Slider` sets a value between `Min` and `Max` by dragging or clicking along the track, or with the arrows, Home and End.
+`choice.Slider` writes to a `*ui.Signal[float64]` for the value between `Min` and `Max`. Drag or click along the track, or use the arrow keys, Home, and End.
 
 ## Basic Usage
 

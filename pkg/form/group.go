@@ -1,6 +1,7 @@
 package form
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -18,96 +19,98 @@ type GroupProps struct {
 	DefaultCollapsed bool
 }
 
-type groupState struct{ open bool }
-
 // Group heads a set of fields with a title, in the form's variant: over a line when Borderless,
 // in a card that collapses when Filled or Outlined.
-func Group(c *ui.Context, f Host, p GroupProps, content func()) ui.Element {
-	tk := theme.TokensOf(c)
+func Group(f Host, p GroupProps, content func()) ui.Element {
+	tk := theme.TokensOf()
 	h := f.formHost()
 	h.groupFields = 0
 	variant := h.view.variant
-	root := ui.Column(c).AlignSelf(ui.Stretch)
+	root := ui.Column().Style(s.AlignSelf(s.Stretch))
 	if variant == Borderless {
 		root.Children(func() {
 			if p.Title != "" {
-				ui.Row(c).Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween).PaddingY(0).Children(func() {
-					groupTitle(c, tk, p, 18)
+				ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Padding(0, 0, 0, 0)).Children(func() {
+					groupTitle(tk, p, 18)
 					if p.Extra != nil {
 						p.Extra()
 					}
 				})
-				ui.Box(c).Height(1).Margin(16, 0, 0, 0).AlignSelf(ui.Stretch).Background(tk.BorderSecondary)
+				ui.Box().Style(s.Height(1), s.Margin(16, 0, 0, 0), s.AlignSelf(s.Stretch), s.Background(tk.BorderSecondary))
 			}
-			ui.Column(c).AlignSelf(ui.Stretch).Children(content)
+			ui.Column().Style(s.AlignSelf(s.Stretch)).Children(content)
 		})
 		return root
 	}
 
-	root.Radius(tk.BorderRadiusLG)
+	root.Style(s.Radius(tk.BorderRadiusLG))
 	if variant == Filled {
 		bg := tk.FillQuaternary
 		if tk.Dark {
 			bg = tk.BgLayout
 		}
-		root.Background(bg)
+		root.Style(s.Background(bg))
 	} else {
-		root.Border(1, tk.BorderSecondary).Background(tk.BgContainer)
+		root.Style(s.BorderWidth(1), s.BorderColor(tk.BorderSecondary)).Style(s.Background(tk.BgContainer))
 	}
-	st := ui.Local(root, "group", func() groupState { return groupState{open: !p.DefaultCollapsed} })
-	if p.Fixed {
-		st.open = true
-	}
+	open := ui.NewSignal(p.Fixed || !p.DefaultCollapsed)
 	root.Children(func() {
-		col := ui.CollapsibleBase(c, &st.open)
-		progress := col.Progress()
+		col := ui.CollapsibleBase(open)
 		if p.Title == "" {
 			col.Trigger.Disabled(true).Hidden(true)
 		}
-		tr := col.Trigger.Row().Gap(12).AlignItems(ui.Center).Justify(ui.SpaceBetween).Padding(16).AlignSelf(ui.Stretch).
-			Cursor(ui.CursorPointer)
+		tr := col.Trigger.Style(s.Direction(s.Horizontal)).Style(s.Gap(12)).Style(s.Align(s.Center)).Style(s.Justify(s.SpaceBetween)).Style(s.Padding(16)).Style(s.AlignSelf(s.Stretch)).
+			Style(s.Cursor(s.CursorPointer))
 		if p.Fixed {
-			tr.Disabled(true).DimDisabled(false).Cursor(ui.CursorDefault)
+			tr.Disabled(true).DimDisabled(false).Style(s.Cursor(s.CursorDefault))
 		}
 		tr.Children(func() {
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				groupTitle(c, tk, p, 16)
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				groupTitle(tk, p, 16)
 				if !p.Fixed {
-					ui.Icon(c, lucide.ChevronDown()).FontSize(16).TextColor(tk.TextDescription).Rotate(180 * progress)
+					ui.Icon(lucide.ChevronDown()).Style(s.FontSize(16), s.TextColor(tk.TextDescription)).Style(s.Rotate(func() float32 {
+						if open.Get() {
+							return 180
+						}
+						return 0
+					}))
 				}
 			})
 			if p.Extra != nil {
 				p.Extra()
 			}
 		})
-		body := col.Panel(func() {
-			inner := ui.Column(c).PaddingX(16).AlignSelf(ui.Stretch)
+		col.Panel(func(panel ui.Element) {
+			panel.Style(s.AlignSelf(s.Stretch))
+			h.groupFields = 0
+			inner := ui.Column().Style(s.Padding(0, 16, 0, 16), s.AlignSelf(s.Stretch))
 			if variant == Filled {
-				inner.Margin(0, 3, 3, 3).Radius(tk.BorderRadius).Border(1, tk.BorderSecondary).Background(tk.BgContainer)
+				inner.Style(s.Margin(0, 3, 3, 3)).Style(s.Radius(tk.BorderRadius)).Style(s.BorderWidth(1), s.BorderColor(tk.BorderSecondary)).Style(s.Background(tk.BgContainer))
 				if !tk.Dark {
-					inner.Shadow(0, 1, 0, -1, tk.Border).Shadow(0, 1, 2, -0.5, tk.Border).
-						Shadow(0, 2, 2, -1, tk.BorderSecondary).Shadow(0, 3, 6, -4, tk.BorderSecondary)
+					inner.Style(s.Shadow(
+						s.BoxShadow{Y: 1, Spread: -1, Color: tk.Border},
+						s.BoxShadow{Y: 1, Blur: 2, Spread: -0.5, Color: tk.Border},
+						s.BoxShadow{Y: 2, Blur: 2, Spread: -1, Color: tk.BorderSecondary},
+						s.BoxShadow{Y: 3, Blur: 6, Spread: -4, Color: tk.BorderSecondary},
+					))
 				}
 			}
 			inner.Children(content)
 		})
-		if body != (ui.Element{}) {
-			body.AlignSelf(ui.Stretch)
-		}
 	})
 	return root
 }
 
-func groupTitle(c *ui.Context, tk *theme.Tokens, p GroupProps, size float32) {
-	ui.Column(c).Shrink(0).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+func groupTitle(tk *theme.Tokens, p GroupProps, size float32) {
+	ui.Column().Style(s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			if p.Icon != nil {
-				ui.Icon(c, p.Icon).FontSize(size).TextColor(tk.Text)
+				ui.Icon(p.Icon).Style(s.FontSize(size), s.TextColor(tk.Text))
 			}
-			ui.Text(c, p.Title).FontSize(size).FontWeight(700).TextColor(tk.Text)
+			ui.Text(p.Title).Style(s.FontSize(size), s.FontWeight(700), s.TextColor(tk.Text))
 		})
 		if p.Desc != "" {
-			ui.Text(c, p.Desc).FontSize(12).TextColor(tk.TextDescription)
+			ui.Text(p.Desc).Style(s.FontSize(12), s.TextColor(tk.TextDescription))
 		}
 	})
 }

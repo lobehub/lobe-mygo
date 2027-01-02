@@ -3,21 +3,17 @@ package overlay
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var tipContentTransition = ui.ElementTransition{Duration: 120 * time.Millisecond, Ease: motion.EaseOut, Enter: &ui.Motion{}}
-
-// One tip shows at a time, so moving to another anchor rebuilds the same tip there: animating its
-// box would lay the text out at every size on the way. It jumps instead, and its content fades in.
-func tipTransition(p Placement) ui.ElementTransition {
-	tr := motion.Toward(motion.Tooltip(), p.side())
-	tr.Colors = true
-	return tr
-}
+var tipContentTransition = s.Of(
+	ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 120 * time.Millisecond, Ease: motion.EaseOut}, Opacity: true}),
+	s.Enter(s.Opacity(0)),
+)
 
 type TooltipProps struct {
 	// Placement is the side of the anchor the tip shows on.
@@ -26,25 +22,24 @@ type TooltipProps struct {
 	Hotkey string
 }
 
-// Tooltip shows text by anchor once the pointer rests on it, or the keyboard focus comes to it,
-// and describes anchor to assistive technology. It returns the tip, empty while it does not show.
-func Tooltip(c *ui.Context, anchor ui.Element, text string, p TooltipProps) ui.Element {
+// Tooltip shows text by anchor once the pointer rests on it or the keyboard
+// focus comes to it, and describes anchor to assistive technology.
+func Tooltip(anchor ui.Element, text string, p TooltipProps) {
 	if text == "" {
-		return ui.Element{}
+		return
 	}
-	anchor.Description(text)
-	tk := theme.TokensOf(c)
-	return ui.TooltipBase(c, anchor, func(tip ui.Element) {
-		attach(tip, anchor, p.Placement, 6)
-		tip.Padding(4, 8).Radius(tk.BorderRadiusSM).MaxWidth(320).
-			Background(tk.BgElevated).TextColor(tk.TextLabel).FontSize(tk.FontSizeSM).
-			Transition(tipTransition(p.Placement))
+	anchor.TooltipPlacement(p.Placement.anchored(6))
+	tk := theme.TokensOf()
+	ui.TooltipBase(anchor, text, func(tip ui.Element) {
+		tip.Style(s.Padding(4, 8), s.Radius(tk.BorderRadiusSM), s.MaxWidth(320),
+			s.Background(tk.BgElevated), s.TextColor(tk.TextLabel), s.FontSize(tk.FontSizeSM),
+			motion.Tooltip(p.Placement.side()))
 		tk.Elevate(tip, theme.BoxShadowTertiary)
 		tip.Children(func() {
-			ui.Row(c.Key(text)).Gap(6).Transition(tipContentTransition).Children(func() {
-				ui.Text(c, text)
+			ui.Row().Key(text).Style(s.Gap(6), tipContentTransition).Children(func() {
+				ui.Text(text)
 				if p.Hotkey != "" {
-					display.Hotkey(c, p.Hotkey, display.HotkeyProps{Compact: true})
+					display.Hotkey(p.Hotkey, display.HotkeyProps{Compact: true})
 				}
 			})
 		})

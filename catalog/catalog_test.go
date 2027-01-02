@@ -1,7 +1,6 @@
 package main
 
 import (
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/catalog/registry"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 func TestCatalogRegistersEveryDemo(t *testing.T) {
@@ -25,7 +26,7 @@ func TestCatalogRegistersEveryDemo(t *testing.T) {
 func TestEveryDemoRendersInThePreview(t *testing.T) {
 	for _, name := range registry.Names() {
 		view, _ := registry.Get(name)
-		tt := ui.NewTester(func(c *ui.Context) { preview(c, view) }, 720, 400)
+		tt := ui.NewTester(func() { preview(view) }, 720, 400)
 		if strings.HasPrefix(name, "button/") {
 			if _, ok := tt.AccessByRole(ui.RoleButton, ""); !ok {
 				t.Errorf("%s shows no button; texts %q", name, tt.Texts())
@@ -36,18 +37,18 @@ func TestEveryDemoRendersInThePreview(t *testing.T) {
 
 func TestPreviewPaintsContainerSurface(t *testing.T) {
 	view, _ := registry.Get("button/basic")
-	tt := ui.NewTester(func(c *ui.Context) { preview(c, view) }, 320, 200)
+	tt := ui.NewTester(func() { preview(view) }, 320, 200)
 	img := tt.Image()
 	scale := img.Bounds().Dx() / 320
 	px := img.RGBAAt(4*scale, 4*scale)
-	if got, want := ui.RGB(px.R, px.G, px.B), theme.Light().BgContainer; got != want {
+	if got, want := style.RGB(px.R, px.G, px.B), theme.Light().BgContainer; got != want {
 		t.Errorf("corner = %+v, want BgContainer %+v", got, want)
 	}
 }
 
 func TestSwatchesListSemanticTokens(t *testing.T) {
 	view, _ := registry.Get("tokens/swatches")
-	tt := ui.NewTester(func(c *ui.Context) { preview(c, view) }, 720, 2000)
+	tt := ui.NewTester(func() { preview(view) }, 720, 2000)
 	for _, s := range []string{"Text", "#1f1f1f", "Primary"} {
 		if !tt.HasText(s) {
 			t.Errorf("swatches lack %q", s)
@@ -57,12 +58,12 @@ func TestSwatchesListSemanticTokens(t *testing.T) {
 
 func TestSwatchesScrollInsideAShortFrame(t *testing.T) {
 	view, _ := registry.Get("tokens/swatches")
-	tt := ui.NewTester(func(c *ui.Context) { preview(c, view) }, 884, 640)
+	tt := ui.NewTester(func() { preview(view) }, 884, 640)
 	before, ok := tt.Find("Fill")
 	if !ok {
 		t.Fatalf("no Fill heading; texts %q", tt.Texts())
 	}
-	tt.Scroll(442, 320, 0, 400)
+	tt.Scroll(ui.Point{X: 442, Y: 320}, 0, 400)
 	tt.Advance(time.Second)
 	after, _ := tt.Find("Fill")
 	if after.Y >= before.Y {
@@ -104,14 +105,14 @@ func TestOverlayDemosOpen(t *testing.T) {
 			t.Errorf("%s not registered", c.demo)
 			continue
 		}
-		tt := ui.NewTester(func(ctx *ui.Context) { preview(ctx, view) }, 720, 400)
+		tt := ui.NewTester(func() { preview(view) }, 720, 400)
 		r, ok := tt.Find(c.trigger)
 		if !ok {
 			t.Errorf("%s: no %q; texts %q", c.demo, c.trigger, tt.Texts())
 			continue
 		}
-		tt.Press(r.X+r.W/2, r.Y+r.H/2)
-		tt.Release(r.X+r.W/2, r.Y+r.H/2)
+		tt.Press(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0)
+		tt.Release(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Advance(time.Second)
 		if !tt.HasText(c.shows) {
 			t.Errorf("%s: %q not shown after pressing %q; texts %q", c.demo, c.shows, c.trigger, tt.Texts())
@@ -146,13 +147,13 @@ func TestFeedbackDemos(t *testing.T) {
 		if !ok {
 			continue
 		}
-		tt := ui.NewTester(func(ctx *ui.Context) { preview(ctx, view) }, 720, 400)
+		tt := ui.NewTester(func() { preview(view) }, 720, 400)
 		r, ok := tt.Find(c.trigger)
 		if !ok {
 			t.Errorf("%s: no %q; texts %q", c.demo, c.trigger, tt.Texts())
 			continue
 		}
-		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Advance(time.Second)
 		if !tt.HasText(c.shows) {
 			t.Errorf("%s: %q not shown after clicking %q", c.demo, c.shows, c.trigger)
@@ -174,7 +175,7 @@ func TestDataDisplayDemos(t *testing.T) {
 	if !ok {
 		return
 	}
-	tt := ui.NewTester(func(ctx *ui.Context) { preview(ctx, view) }, 720, 400)
+	tt := ui.NewTester(func() { preview(view) }, 720, 400)
 	if err := tt.Click("What is Lobe UI?"); err != nil {
 		t.Fatalf("accordion/basic: %v; texts %q", err, tt.Texts())
 	}
@@ -197,7 +198,7 @@ func TestDataEntryDemos(t *testing.T) {
 	if !ok {
 		return
 	}
-	tt := ui.NewTester(func(ctx *ui.Context) { preview(ctx, view) }, 720, 400)
+	tt := ui.NewTester(func() { preview(view) }, 720, 400)
 	if err := tt.Click("Select a model"); err != nil {
 		t.Fatalf("select/basic: %v; texts %q", err, tt.Texts())
 	}
@@ -219,12 +220,12 @@ func TestDataEntryBatchTwoDemos(t *testing.T) {
 	if !ok {
 		return
 	}
-	tt := ui.NewTester(func(ctx *ui.Context) { preview(ctx, view) }, 720, 400)
+	tt := ui.NewTester(func() { preview(view) }, 720, 400)
 	info, ok := tt.AccessByRole(ui.RoleButton, "Edit")
 	if !ok {
 		t.Fatalf("editable-text/basic: no Edit button; texts %q", tt.Texts())
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
 	if _, ok := tt.AccessByRole(ui.RoleTextField, ""); !ok {
 		t.Error("editable-text/basic: no field after clicking Edit")

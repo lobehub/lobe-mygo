@@ -13,7 +13,7 @@ import { Snippets } from './Snippets';
 
 const SITE_URL = 'https://mygo.lobehub.com';
 const GITHUB_URL = 'https://github.com/lobehub/lobe-mygo';
-const INSTALL_COMMAND = 'go get github.com/lobehub/lobe-mygo';
+const INSTALL_COMMAND = 'go get github.com/lobehub/lobe-mygo/pkg/action';
 const GET_STARTED = '/getting-started';
 
 export default function Home({ description }: { description: string }) {
@@ -76,7 +76,7 @@ export default function Home({ description }: { description: string }) {
 
       <LandingSection
         actions={[{ href: GET_STARTED, label: 'Getting started' }]}
-        description="Immediate-mode Go: a view is a function, state is your own variables."
+        description="Build views with Go functions and update them with signals and event handlers."
         eyebrow="Developer experience"
         eyebrowColor="green"
         id="home-snippets"
@@ -106,7 +106,7 @@ export default function Home({ description }: { description: string }) {
         title="Build your native Go app"
         footnote={
           <>
-            Open source · MIT license · Go 1.27+ · <Link to={GET_STARTED}>Get Started →</Link>
+            Open source · MIT license · Go 1.27.3+ · <Link to={GET_STARTED}>Get Started →</Link>
           </>
         }
       />

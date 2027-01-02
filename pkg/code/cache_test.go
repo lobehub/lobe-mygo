@@ -11,9 +11,9 @@ import (
 
 func TestHighlighterDoesNotRehighlightEachFrame(t *testing.T) {
 	big := strings.Repeat("func f(a int) string { return \"x\" } // c\n", 2000)
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		Highlighter(c, big, HighlighterProps{Language: "go"})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		Highlighter(big, HighlighterProps{Language: "go"})
 	}, 600, 400)
 	tt.Frame()
 	var before, after runtime.MemStats
@@ -31,9 +31,9 @@ func TestHighlighterDoesNotRehighlightEachFrame(t *testing.T) {
 
 func TestSnippetDoesNotRehighlightEachFrame(t *testing.T) {
 	long := strings.Repeat("echo hi && ", 2000)
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		Snippet(c, long, SnippetProps{Language: "sh"})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		Snippet(long, SnippetProps{Language: "sh"})
 	}, 600, 200)
 	tt.Frame()
 	var before, after runtime.MemStats

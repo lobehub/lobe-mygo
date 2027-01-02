@@ -1,12 +1,14 @@
 package action
 
 import (
-	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
+	"math"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 var solidGlyph = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="currentColor"/></svg>`))
@@ -22,12 +24,12 @@ func newActionIconHarness(t *testing.T, p ActionIconProps) *actionIconHarness {
 	if p.Title == "" {
 		p.Title = "Settings"
 	}
-	h.tt = ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Fill().Center().Children(func() {
-			if ActionIcon(c, solidGlyph, p).Clicked() {
+	h.tt = ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ActionIcon(solidGlyph, p).OnClick(func() {
 				h.clicked = true
-			}
+			})
 		})
 	}, 200, 200)
 	return h
@@ -42,19 +44,19 @@ func (h *actionIconHarness) bounds() ui.Rect {
 	return info.Bounds
 }
 
-func (h *actionIconHarness) pixel(x, y float32) ui.Color {
+func (h *actionIconHarness) pixel(x, y float32) s.Color {
 	img := h.tt.Image()
 	scale := float32(img.Bounds().Dx()) / 200
 	px := img.RGBAAt(int(x*scale), int(y*scale))
-	return ui.RGB(px.R, px.G, px.B)
+	return s.RGB(px.R, px.G, px.B)
 }
 
-func (h *actionIconHarness) surface() ui.Color {
+func (h *actionIconHarness) surface() s.Color {
 	b := h.bounds()
 	return h.pixel(b.X+2, b.Y+b.H/2)
 }
 
-func (h *actionIconHarness) glyph() ui.Color {
+func (h *actionIconHarness) glyph() s.Color {
 	b := h.bounds()
 	return h.pixel(b.X+b.W/2, b.Y+b.H/2)
 }
@@ -78,7 +80,7 @@ func TestActionIconGlyphColorFollowsState(t *testing.T) {
 		t.Errorf("rest glyph = %+v, want TextTertiary %+v", got, tk.TextTertiary)
 	}
 	b := h.bounds()
-	h.tt.Move(b.X+b.W/2, b.Y+b.H/2)
+	h.tt.MoveTo(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	h.tt.Advance(time.Second)
 	if got := h.glyph(); !testkit.Near(got, tk.TextSecondary) {
 		t.Errorf("hover glyph = %+v, want TextSecondary %+v", got, tk.TextSecondary)
@@ -109,18 +111,24 @@ func TestActionIconFilledAndActiveSurfaces(t *testing.T) {
 func TestActionIconClicks(t *testing.T) {
 	h := newActionIconHarness(t, ActionIconProps{})
 	b := h.bounds()
-	h.tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	h.tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	if !h.clicked {
 		t.Error("Clicked() did not report the click")
 	}
 }
 
+func TestActionIconGlassFollowsTransparencyPreference(t *testing.T) {
+	testkit.CheckGlass(t, theme.Light().BgLayout, func() {
+		ActionIcon(solidGlyph, ActionIconProps{Glass: true, BlockSize: 96, GlyphSize: 10})
+	})
+}
+
 func TestActionIconTitleShowsTheLobeTooltip(t *testing.T) {
 	tk := theme.Light()
-	tt := ui.NewTester(testkit.Centered(func(c *ui.Context) {
-		ActionIcon(c, solidGlyph, ActionIconProps{Title: "Copy"})
+	tt := ui.NewTester(testkit.Centered(func() {
+		ActionIcon(solidGlyph, ActionIconProps{Title: "Copy"})
 	}), 300, 200)
-	tt.Move(150, 100)
+	tt.MoveTo(ui.Point{X: 150, Y: 100})
 	tt.Advance(time.Second)
 	if got := testkit.PixelAt(tt, 300, 150, 100-18-6-1.5); !testkit.Near(got, tk.BgElevated) {
 		t.Errorf("tooltip surface above the icon %+v, want BgElevated %+v", got, tk.BgElevated)
@@ -138,7 +146,7 @@ func TestActionIconCustomSizes(t *testing.T) {
 	} {
 		h := newActionIconHarness(t, c.p)
 		b := h.bounds()
-		if b.W != c.box || b.H != c.box {
+		if math.Abs(float64(b.W-c.box)) > 0.001 || math.Abs(float64(b.H-c.box)) > 0.001 {
 			t.Errorf("%s: box %vx%v, want %v", c.name, b.W, b.H, c.box)
 		}
 		mid := b.Y + b.H/2

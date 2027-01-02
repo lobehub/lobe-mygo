@@ -4,6 +4,7 @@ import (
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
 )
@@ -17,53 +18,66 @@ type switchMetrics struct {
 	w, h, thumb, checkedX, pressedCheckedX, pressedWidth float32
 }
 
-var switchTransition = ui.ElementTransition{Duration: 200 * time.Millisecond, Ease: motion.EaseOut, Colors: true, Shadows: true}
+var switchTransition = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: motion.EaseOut}, Colors: true, Shadow: true})
 
-func Switch(c *ui.Context, on *bool, p SwitchProps) ui.Element {
-	tk := theme.TokensOf(c)
+func Switch(on *ui.Signal[bool], p SwitchProps) ui.Element {
+	tk := theme.TokensOf()
 	m := switchMetrics{36, 22, 18, 14, 10, 22}
 	if p.Size == theme.Small {
 		m = switchMetrics{28, 16, 12, 12, 8, 16}
 	}
 
-	track := ui.SwitchBase(c, on).Size(m.w, m.h).Padding(2).Radius(100).
-		Cursor(ui.CursorPointer).Transition(switchTransition)
-
-	hovered, pressed := track.Hovered() && !track.IsDisabled(), track.Pressed()
-	bg := tk.FillSecondary
-	switch {
-	case *on && hovered:
-		bg = tk.PrimaryHover
-	case *on:
-		bg = tk.Primary
-	case hovered:
-		bg = tk.Fill
-	}
-	track.Background(bg)
-	if *on {
-		track.InsetShadow(0, 1.5, 3, 0, ui.RGBA(0, 0, 0, 0.18))
-	} else {
-		track.InsetShadow(0, 1.5, 2, 0, ui.RGBA(0, 0, 0, 0.08))
-	}
-
-	targetX, targetW := float32(0), m.thumb
-	if pressed {
-		targetW = m.pressedWidth
-	}
-	if *on {
-		targetX = m.checkedX
-		if pressed {
-			targetX = m.pressedCheckedX
+	hovered, pressed := ui.NewSignal(false), ui.NewSignal(false)
+	track := ui.SwitchBase(on).Style(s.Width(m.w), s.Height(m.h), s.Padding(2), s.Radius(100),
+		s.Cursor(s.CursorPointer), switchTransition).
+		OnHover(hovered.Set).
+		OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				pressed.Set(true)
+			case ui.PointerRelease, ui.PointerCancel:
+				pressed.Set(false)
+			}
+		})
+	track.Style(s.Background(func() s.Color {
+		switch {
+		case on.Get() && hovered.Get():
+			return tk.PrimaryHover
+		case on.Get():
+			return tk.Primary
+		case hovered.Get():
+			return tk.Fill
+		default:
+			return tk.FillSecondary
 		}
-	}
+	}), s.Shadow(func() s.BoxShadow {
+		if on.Get() {
+			return s.BoxShadow{Y: 1.5, Blur: 3, Color: s.RGBA(0, 0, 0, 0.18), Inset: true}
+		}
+		return s.BoxShadow{Y: 1.5, Blur: 2, Color: s.RGBA(0, 0, 0, 0.08), Inset: true}
+	}))
 
 	track.Children(func() {
-		thumb := ui.Box(c).Height(m.thumb).Radius(m.thumb/2).Background(tk.BgContainer).
-			Shadow(0, 0, 0, 0.5, ui.RGBA(0, 0, 0, 0.04)).
-			Shadow(0, 1, 1, 0, ui.RGBA(0, 0, 0, 0.06)).
-			Shadow(0, 3, 8, 0, ui.RGBA(0, 30, 80, 0.16))
-		thumb.Width(thumb.AnimateTo("w", targetW, motion.SwitchThumb))
-		thumb.Translate(thumb.AnimateTo("x", targetX, motion.SwitchThumb), 0)
+		w := ui.AnimateTo(func() float32 {
+			if pressed.Get() {
+				return m.pressedWidth
+			}
+			return m.thumb
+		}, motion.SwitchThumb)
+		x := ui.AnimateTo(func() float32 {
+			if !on.Get() {
+				return 0
+			}
+			if pressed.Get() {
+				return m.pressedCheckedX
+			}
+			return m.checkedX
+		}, motion.SwitchThumb)
+		ui.Box().Style(s.Width(func() s.Length { return s.Px(w.Get()) }), s.X(x.Get),
+			s.Height(m.thumb), s.Radius(m.thumb/2), s.Background(tk.BgContainer),
+			s.Shadow(s.BoxShadow{Spread: 0.5, Color: s.RGBA(0, 0, 0, 0.04)},
+				s.BoxShadow{Y: 1, Blur: 1, Color: s.RGBA(0, 0, 0, 0.06)},
+				s.BoxShadow{Y: 3, Blur: 8, Color: s.RGBA(0, 30, 80, 0.16)}))
 	})
 	return track
 }

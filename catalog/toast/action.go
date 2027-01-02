@@ -3,6 +3,7 @@ package toast
 import (
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/feedback"
@@ -11,17 +12,17 @@ import (
 
 var archived, restored int
 
-func Action(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	ui.Column(c).Gap(12).AlignItems(ui.Center).Children(func() {
-		if action.Button(c, "Archive conversation", action.ButtonProps{}).Clicked() {
+func Action() {
+	tk := theme.TokensOf()
+	ui.Column().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+		action.Button("Archive conversation", action.ButtonProps{}).OnClick(func() {
 			archived++
-			feedback.ShowToast(c, feedback.ToastProps{
+			feedback.ShowToast(feedback.ToastProps{
 				Title: "Conversation archived", Action: "Undo", Timeout: -1,
 				OnAction: func() { restored++ },
 			})
-		}
-		ui.Text(c, "Undone "+strconv.Itoa(restored)+" of "+strconv.Itoa(archived)).TextColor(tk.TextSecondary)
+		})
+		ui.Text("Undone " + strconv.Itoa(restored) + " of " + strconv.Itoa(archived)).Style(s.TextColor(tk.TextSecondary))
 	})
-	feedback.ToastHost(c, feedback.ToastHostProps{})
+	feedback.ToastHost(feedback.ToastHostProps{})
 }

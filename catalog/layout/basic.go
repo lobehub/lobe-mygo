@@ -1,8 +1,7 @@
 package layoutdemo
 
 import (
-	"fmt"
-
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/display"
@@ -20,56 +19,56 @@ var pages = []display.ListItem{
 
 var sections = []string{"Overview", "Quick start", "Components", "Customizing", "Next steps"}
 
-func Basic(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	root := ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0)
-	active := ui.Local(root, "page", func() string { return "intro" })
+func Basic() {
+	tk := theme.TokensOf()
+	root := ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0))
+	active := ui.NewSignal("intro")
 	root.Children(func() {
-		layout.Layout(c, layout.LayoutProps{
+		layout.Layout(layout.LayoutProps{
 			Header: func() {
-				layout.Header(c, layout.HeaderProps{
-					Logo: func() { ui.Text(c, "LobeHub").FontSize(18).FontWeight(700) },
+				layout.Header(layout.HeaderProps{
+					Logo: func() { ui.Text("LobeHub").Style(style.FontSize(18), style.FontWeight(700)) },
 					Nav: func() {
-						ui.Row(c).Gap(24).Children(func() {
-							ui.Text(c, "Docs")
-							ui.Text(c, "Components").TextColor(tk.TextSecondary)
+						ui.Row().Style(style.Gap(24)).Children(func() {
+							ui.Text("Docs")
+							ui.Text("Components").Style(style.TextColor(tk.TextSecondary))
 						})
 					},
 					Actions: func() {
-						action.ActionIcon(c, lucide.Search(), action.ActionIconProps{Title: "Search"})
+						action.ActionIcon(lucide.Search(), action.ActionIconProps{Title: "Search"})
 					},
 				})
 			},
 			Sidebar: func() {
-				ui.Column(c).Padding(12).Children(func() {
-					if k := display.List(c, display.ListProps{Items: pages, Active: *active}); k != "" {
-						*active = k
-					}
+				ui.Column().Style(style.Padding(12)).Children(func() {
+					ui.DynamicOn(active.Get, func(key string) {
+						display.List(display.ListProps{Items: pages, Active: key, OnSelect: active.Set})
+					})
 				})
 			},
 			Toc: func() {
-				ui.Column(c).Padding(24, 16).Gap(10).Children(func() {
-					ui.Text(c, "On this page").FontSize(12).FontWeight(600).TextColor(tk.TextTertiary)
+				ui.Column().Style(style.Padding(24, 16), style.Gap(10)).Children(func() {
+					ui.Text("On this page").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(tk.TextTertiary))
 					for _, s := range sections {
-						ui.Text(c.Key(s), s).FontSize(13).TextColor(tk.TextSecondary)
+						ui.Text(s).Key(s).Style(style.FontSize(13), style.TextColor(tk.TextSecondary))
 					}
 				})
 			},
 			TocWidth: 200,
 			Footer: func() {
-				ui.Row(c).Padding(24).Justify(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(tk.BorderSecondary).Children(func() {
-					ui.Text(c, "Copyright © 2026 LobeHub").FontSize(12).TextColor(tk.TextTertiary)
+				ui.Row().Style(style.Padding(24), style.Justify(style.Center), style.BorderColor(tk.BorderSecondary), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Text("Copyright © 2026 LobeHub").Style(style.FontSize(12), style.TextColor(tk.TextTertiary))
 				})
 			},
 		}, func() {
-			ui.Column(c).Padding(32, 40).Gap(16).Children(func() {
-				ui.Text(c, "Page: "+*active).FontSize(28).FontWeight(700)
+			ui.Column().Style(style.Padding(32, 40), style.Gap(16)).Children(func() {
+				ui.Textf("Page: %s", active).Style(style.FontSize(28), style.FontWeight(700))
 				for i, s := range sections {
-					ui.Column(c.Key(i)).Gap(8).Children(func() {
-						ui.Text(c, s).FontSize(18).FontWeight(600)
-						ui.Text(c, fmt.Sprintf("The content scrolls under the header while the sidebar and the table of contents stay. Paragraph %d of the page.", i+1)).
-							TextColor(tk.TextSecondary).LineHeight(1.7)
-						ui.Box(c).Height(140).Radius(12).Background(tk.FillQuaternary)
+					ui.Column().Key(i).Style(style.Gap(8)).Children(func() {
+						ui.Text(s).Style(style.FontSize(18), style.FontWeight(600))
+						ui.Textf("The content scrolls under the header while the sidebar and the table of contents stay. Paragraph %d of the page.", i+1).
+							Style(style.TextColor(tk.TextSecondary), style.LineHeight(1.7))
+						ui.Box().Style(style.Height(140), style.Radius(12), style.Background(tk.FillQuaternary))
 					})
 				}
 			})

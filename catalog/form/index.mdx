@@ -12,7 +12,9 @@ import basic from './basic.go?raw';
 import validation from './validation.go?raw';
 import variants from './variants.go?raw';
 
-`form.New` holds a value of the app's own type; controls bind its fields directly, as `&f.Values.Name`. The form keeps the rest: the values it started from, for `IsDirty` and `Reset`, and each field's touched state, error and running checks. A field checks itself as it loses the focus once edited, and as it changes once it shows an error; Submit checks them all and calls `OnSubmit` only when every one passes.
+`form.New` holds a value of the app's own type. Inside a field's control builder, use `form.BindValue(f, "name", &f.Values.Name)` to make the signal the control shares with the form. Call `Set` on that signal to update both the mounted control and the form. Use `f.Invalid("name")` as the input's `InvalidReader` to show the validation border as errors change.
+
+The form tracks its starting values for `IsDirty` and `Reset`, along with each field's touched state, error, and running checks. With the default validation mode, a field checks itself on blur after an edit and on further edits while it shows an error. Submit calls `OnSubmit` when all fields pass.
 
 ## Basic Usage
 

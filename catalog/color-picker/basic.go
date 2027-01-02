@@ -1,22 +1,23 @@
 package colorpicker
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/choice"
 )
 
 var (
-	brand   = ui.Hex("#1677ff")
-	overlay = ui.RGBA(114, 46, 209, 0.6)
-	presets = []ui.Color{
-		ui.Hex("#f5222d"), ui.Hex("#fa541c"), ui.Hex("#fa8c16"), ui.Hex("#fadb14"), ui.Hex("#52c41a"),
-		ui.Hex("#13c2c2"), ui.Hex("#1677ff"), ui.Hex("#722ed1"), ui.Hex("#eb2f96"),
+	brand   = ui.NewSignal(s.Hex("#1677ff"))
+	overlay = ui.NewSignal(s.RGBA(114, 46, 209, 0.6))
+	presets = []s.Color{
+		s.Hex("#f5222d"), s.Hex("#fa541c"), s.Hex("#fa8c16"), s.Hex("#fadb14"), s.Hex("#52c41a"),
+		s.Hex("#13c2c2"), s.Hex("#1677ff"), s.Hex("#722ed1"), s.Hex("#eb2f96"),
 	}
 )
 
-func Basic(c *ui.Context) {
-	ui.Row(c).Gap(16).Height(420).AlignItems(ui.Start).Children(func() {
-		choice.ColorPicker(c, &brand, choice.ColorPickerProps{Presets: presets}).Label("Brand color")
-		choice.ColorPicker(c, &overlay, choice.ColorPickerProps{Alpha: true, Presets: presets}).Label("Overlay color")
+func Basic() {
+	ui.Row().Style(s.Gap(16), s.Height(420), s.Align(s.Start)).Children(func() {
+		choice.ColorPicker(brand, choice.ColorPickerProps{Presets: presets}).Label("Brand color")
+		choice.ColorPicker(overlay, choice.ColorPickerProps{Alpha: true, Presets: presets}).Label("Overlay color")
 	})
 }

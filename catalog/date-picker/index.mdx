@@ -19,7 +19,7 @@ import disabled from './disabled.go?raw';
 
 ## Calendar
 
-`field.Calendar` is the panel on its own.
+`field.Calendar` is the panel on its own. Both components use a shared `*ui.Signal[time.Time]` for the selected date.
 
 <GoDemo name="date-picker/calendar" title="Calendar" height={460} source={calendar} />
 

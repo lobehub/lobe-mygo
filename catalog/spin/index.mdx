@@ -10,7 +10,7 @@ import api from './api.json';
 import basic from './basic.go?raw';
 import content from './content.go?raw';
 
-`feedback.Spin` shows a turning loader in three sizes, a ring filled to `Percent`, or with `SpinNetwork` a network of pulsing nodes for work over a network. Given content, it dims it and shows the indicator and tip over it while `Spinning`.
+`feedback.Spin` shows a turning loader in three sizes, a ring filled to `Percent`, or a network of pulsing nodes with `SpinNetwork`. Use `PercentFunc` to bind changing progress. Given content, the spinner dims it and shows the indicator and tip while active. Use `SpinningFunc` to bind whether it is active.
 
 ## Basic Usage
 

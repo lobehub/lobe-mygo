@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`nav.Burger` opens its rows under the app header, `HeaderHeight` DIPs down, and stays a close button there. `Fullscreen` covers the window with large rows, a close button of its own and an optional `Footer`.
+`nav.Burger` uses a `*ui.Signal[bool]` to open its rows `HeaderHeight` DIPs below the app header. `Fullscreen` covers the window with large rows, a close button, and an optional `Footer`.
 
 ## Basic Usage
 

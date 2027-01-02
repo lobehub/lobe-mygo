@@ -1,6 +1,7 @@
 package scrollarea
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/display"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
@@ -8,12 +9,12 @@ import (
 
 var topics = []string{"Design", "Engineering", "Research", "Marketing", "Sales", "Support", "Finance", "Legal", "Operations", "People", "Data", "Security"}
 
-func Horizontal(c *ui.Context) {
-	layout.ScrollArea(c, layout.ScrollAreaProps{Direction: layout.Horizontal, Fade: true}, func() {
-		ui.Row(c).Gap(8).Padding(4, 4, 16, 4).Children(func() {
+func Horizontal() {
+	layout.ScrollArea(layout.ScrollAreaProps{Direction: layout.Horizontal, Fade: true}, func() {
+		ui.Row().Style(s.Gap(8), s.Padding(4, 4, 16, 4)).Children(func() {
 			for _, topic := range topics {
-				display.Tag(c.Key(topic), topic, display.TagProps{})
+				display.Tag(topic, display.TagProps{}).Key(topic)
 			}
 		})
-	}).Width(360).Height(48)
+	}).Style(s.Width(360)).Style(s.Height(48))
 }

@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/l10n"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
@@ -66,19 +67,18 @@ func pageItems(current, count, buffer int) []pageItem {
 	return append(items, pageItem(count))
 }
 
-var pageTransition = ui.ElementTransition{Duration: 150 * time.Millisecond, Ease: motion.EaseOut, Colors: true}
+var pageTransition = ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: motion.EaseOut}, Colors: true})
 
-// Pagination pages through p.Total items, of which *current is the 1-based page shown: previous and
+// Pagination pages through p.Total items, with current holding the 1-based page shown: previous and
 // next buttons, the first and last pages, the pages around the current one, and ellipses between
 // that jump several pages and show a double chevron under the pointer.
-func Pagination(c *ui.Context, current *int, p PaginationProps) ui.Element {
-	tk := theme.TokensOf(c)
+func Pagination(current *ui.Signal[int], p PaginationProps) ui.Element {
+	tk := theme.TokensOf()
 	size := p.PageSize
 	if size <= 0 {
 		size = 10
 	}
 	count := max(1, (p.Total+size-1)/size)
-	*current = min(max(*current, 1), count)
 	buffer, jump := 2, 5
 	if p.ShowLessItems {
 		buffer, jump = 1, 3
@@ -88,104 +88,87 @@ func Pagination(c *ui.Context, current *int, p PaginationProps) ui.Element {
 		side, fontSize = 24, 12
 	}
 
-	root := ui.Row(c).Gap(4).AlignItems(ui.Center).Label(l10n.Text(c, "pagination"))
+	root := ui.Row().Style(s.Gap(4), s.Align(s.Center)).Label(l10n.Text("pagination"))
 	if p.HideOnSinglePage && count == 1 {
 		return root
 	}
 	switch p.Align {
 	case AlignStart:
-		root.AlignSelf(ui.Stretch).Justify(ui.Start)
+		root.Style(s.AlignSelf(s.Stretch)).Style(s.Justify(s.Start))
 	case AlignCenter:
-		root.AlignSelf(ui.Stretch).Justify(ui.Center)
+		root.Style(s.AlignSelf(s.Stretch)).Style(s.Justify(s.Center))
 	case AlignEnd:
-		root.AlignSelf(ui.Stretch).Justify(ui.End)
+		root.Style(s.AlignSelf(s.Stretch)).Style(s.Justify(s.End))
 	}
-	goTo := func(page int) { *current = min(max(page, 1), count) }
+	clamp := func(page int) int { return min(max(page, 1), count) }
+	ui.Watch(current.Get, func(page, _ int) { current.Set(clamp(page)) })
+	goTo := func(page int) { current.Set(clamp(page)) }
 
 	button := func(label string, disabled, selected bool) ui.Element {
-		b := ui.ButtonBase(c).Label(label).Disabled(disabled).Height(side).MinWidth(side).PaddingX(6).
-			Radius(tk.BorderRadius).Justify(ui.Center).AlignItems(ui.Center).FontSize(fontSize).
-			FontWeight(500).Transition(pageTransition)
-		hover := b.Hovered() && !disabled
+		b := ui.ButtonBase().Label(label).Disabled(disabled).Style(s.Height(side), s.MinWidth(side), s.Padding(0, 6, 0, 6), s.Radius(tk.BorderRadius), s.Justify(s.Center), s.Align(s.Center), s.FontSize(fontSize), s.FontWeight(500)).Style(pageTransition)
 		fg := tk.TextSecondary
-		switch {
-		case hover:
-			fg = tk.Text
-			b.Background(tk.FillTertiary)
-		case selected:
-			fg = tk.Text
-			b.Background(tk.FillSecondary)
-		case disabled:
-			fg = tk.TextQuaternary
-		}
 		if selected {
-			b.FontWeight(600)
+			fg = tk.Text
+			b.Style(s.Background(tk.FillSecondary), s.FontWeight(600))
 		}
 		if disabled {
-			b.Cursor(ui.CursorDefault)
+			fg = tk.TextQuaternary
+			b.Style(s.Cursor(s.CursorDefault))
 		} else {
-			b.Cursor(ui.CursorPointer)
+			b.Style(s.Cursor(s.CursorPointer), s.Hover(s.Background(tk.FillTertiary), s.TextColor(tk.Text)))
 		}
-		return b.TextColor(fg)
+		return b.Style(s.TextColor(fg))
 	}
 
 	root.Children(func() {
-		if p.ShowTotal != nil {
-			from, to := (*current-1)*size+1, min(*current*size, p.Total)
-			if p.Total == 0 {
-				from = 0
+		ui.DynamicOn(func() int { return clamp(current.Get()) }, func(current int) {
+			if p.ShowTotal != nil {
+				from, to := (current-1)*size+1, min(current*size, p.Total)
+				if p.Total == 0 {
+					from = 0
+				}
+				ui.Text(p.ShowTotal(p.Total, from, to)).Style(s.FontSize(12), s.TextColor(tk.TextTertiary), s.Margin(0, 8, 0, 0))
 			}
-			ui.Text(c, p.ShowTotal(p.Total, from, to)).FontSize(12).TextColor(tk.TextTertiary).Margin(0, 8, 0, 0)
-		}
-		prev := button(l10n.Text(c, "paginationPrevious"), p.Disabled || *current == 1, false)
-		prev.Children(func() { ui.Icon(c, lucide.ChevronLeft()).FontSize(fontSize + 3) })
-		if prev.Clicked() {
-			goTo(*current - 1)
-		}
-		for _, it := range pageItems(*current, count, buffer) {
-			switch it {
-			case ellipsisPrev, ellipsisNext:
-				label, icon, target := l10n.Format(c, "paginationNextPages", map[string]any{"count": jump}), lucide.ChevronsRight, *current+jump
-				if it == ellipsisPrev {
-					label, icon, target = l10n.Format(c, "paginationPreviousPages", map[string]any{"count": jump}), lucide.ChevronsLeft, *current-jump
-				}
-				e := ui.ButtonBase(c.Key(int(it))).Label(label).Disabled(p.Disabled).Size(side, side).
-					Radius(tk.BorderRadius).Justify(ui.Center).AlignItems(ui.Center)
-				hover := e.Hovered() && !p.Disabled
-				if hover {
-					e.TextColor(tk.Text)
-				} else {
-					e.TextColor(tk.TextQuaternary)
-				}
-				if p.Disabled {
-					e.Cursor(ui.CursorDefault)
-				} else {
-					e.Cursor(ui.CursorPointer)
-				}
-				e.Children(func() {
-					if hover {
-						ui.Icon(c, icon()).FontSize(14)
-					} else {
-						ui.Text(c, "•••").FontSize(8).LetterSpacing(2).Margin(0, 0, 0, 2)
+			prev := button(l10n.Text("paginationPrevious"), p.Disabled || current == 1, false)
+			prev.Children(func() { ui.Icon(lucide.ChevronLeft()).Style(s.FontSize(fontSize + 3)) })
+			prev.OnClick(func() { goTo(current - 1) })
+			for _, it := range pageItems(current, count, buffer) {
+				switch it {
+				case ellipsisPrev, ellipsisNext:
+					label, icon, target := l10n.Format("paginationNextPages", map[string]any{"count": jump}), lucide.ChevronsRight, current+jump
+					if it == ellipsisPrev {
+						label, icon, target = l10n.Format("paginationPreviousPages", map[string]any{"count": jump}), lucide.ChevronsLeft, current-jump
 					}
-				})
-				if e.Clicked() {
-					goTo(target)
-				}
-			default:
-				page := int(it)
-				b := button(strconv.Itoa(page), p.Disabled, page == *current)
-				b.Children(func() { ui.Text(c, strconv.Itoa(page)).FontFeatures("tnum") })
-				if b.Clicked() {
-					goTo(page)
+					e := ui.ButtonBase().Key(int(it)).Label(label).Disabled(p.Disabled).Style(s.Width(side), s.Height(side), s.Radius(tk.BorderRadius), s.Justify(s.Center), s.Align(s.Center))
+					hover := ui.NewSignal(false)
+					e.Style(s.TextColor(tk.TextQuaternary))
+					if p.Disabled {
+						e.Style(s.Cursor(s.CursorDefault))
+					} else {
+						e.Style(s.Cursor(s.CursorPointer), s.Hover(s.TextColor(tk.Text)))
+						e.OnHover(hover.Set)
+					}
+					e.Children(func() {
+						ui.Show(hover.Get, func() {
+							ui.Icon(icon()).Style(s.FontSize(14))
+						}, func() {
+							ui.Text("•••").Style(s.FontSize(8), s.LetterSpacing(2), s.Margin(0, 0, 0, 2))
+						})
+					})
+					e.OnClick(func() {
+						goTo(target)
+					})
+				default:
+					page := int(it)
+					b := button(strconv.Itoa(page), p.Disabled, page == current)
+					b.Selected(page == current).Children(func() { ui.Text(strconv.Itoa(page)).Style(s.FontFeatures("tnum")) })
+					b.OnClick(func() { goTo(page) })
 				}
 			}
-		}
-		next := button(l10n.Text(c, "paginationNext"), p.Disabled || *current == count, false)
-		next.Children(func() { ui.Icon(c, lucide.ChevronRight()).FontSize(fontSize + 3) })
-		if next.Clicked() {
-			goTo(*current + 1)
-		}
+			next := button(l10n.Text("paginationNext"), p.Disabled || current == count, false)
+			next.Children(func() { ui.Icon(lucide.ChevronRight()).Style(s.FontSize(fontSize + 3)) })
+			next.OnClick(func() { goTo(current + 1) })
+		})
 	})
 	return root
 }

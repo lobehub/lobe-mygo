@@ -9,7 +9,7 @@ import { GoDemo } from '../../docs/components/GoDemo';
 import api from './api.json';
 import basic from './basic.go?raw';
 
-`field.InputOTP` takes digits, or letters too with `Alphanumeric`, one per cell; the next cell to fill shows the focus. `OnComplete` runs once every cell holds a character.
+`field.InputOTP` edits a `*ui.Signal[string]` one cell at a time, accepting digits and, with `Alphanumeric`, letters. The next cell to fill shows the focus. `OnComplete` runs when user input fills every cell.
 
 ## Basic Usage
 

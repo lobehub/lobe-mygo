@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
 )
@@ -63,18 +64,16 @@ type TagProps struct {
 }
 
 type tagColors struct {
-	text, bg, border ui.Color
+	text, bg, border style.Color
 	hasText          bool
 }
 
-func Tag(c *ui.Context, label string, p TagProps) ui.Element {
-	tk := theme.TokensOf(c)
-	tag := ui.Row(c).Gap(5).FontSize(tk.FontSizeSM)
-	closed := ui.Local(tag, "closed", func() bool { return false })
-	tag.Hidden(*closed)
+func Tag(label string, p TagProps) ui.Element {
+	tk := theme.TokensOf()
+	tag := ui.Row().Style(style.Gap(5), style.FontSize(tk.FontSizeSM))
 
 	height, padding, radius := tagSize(p.Size, p.Round)
-	tag.Height(height).PaddingX(padding).Radius(radius)
+	tag.Style(style.Height(height), style.Padding(0, padding, 0, padding), style.Radius(radius))
 
 	colors := tagColorsFor(tk, p.Color, p.Variant)
 	switch p.Variant {
@@ -87,40 +86,35 @@ func Tag(c *ui.Context, label string, p TagProps) ui.Element {
 		if p.Color != "" {
 			bg = colors.bg
 		}
-		tag.Background(bg).Border(1, border)
+		tag.Style(style.Background(bg)).Style(style.BorderWidth(1), style.BorderColor(border))
 	case TagBorderless:
 	default:
 		bg := tk.FillTertiary
 		if p.Color != "" {
 			bg = colors.bg
 		}
-		tag.Background(bg)
+		tag.Style(style.Background(bg))
 	}
 	text := tk.TextSecondary
 	if colors.hasText {
 		text = colors.text
 	}
-	tag.TextColor(text)
+	tag.Style(style.TextColor(text))
 
 	tag.Children(func() {
 		if p.Icon != nil {
-			ui.Icon(c, p.Icon)
+			ui.Icon(p.Icon)
 		}
-		ui.Text(c, label).SingleLine()
+		ui.Text(label).Style(style.SingleLine(true))
 		if p.Closable {
-			closeButton := ui.ButtonBase(c).Label(l10n.Text(c, "close")).Cursor(ui.CursorPointer)
-			glyph := tk.Icon
-			if closeButton.Hovered() {
-				glyph = tk.TextHeading
-			}
-			closeButton.TextColor(glyph).Children(func() { ui.Icon(c, lucide.X()).FontSize(10) })
-			if closeButton.Clicked() {
-				*closed = true
+			closeButton := ui.ButtonBase().Label(l10n.Text("close")).Style(style.Cursor(style.CursorPointer))
+			closeButton.Style(style.TextColor(tk.Icon), style.Hover(style.TextColor(tk.TextHeading))).Children(func() { ui.Icon(lucide.X()).Style(style.FontSize(10)) })
+			closeButton.OnClick(func() {
 				tag.Hidden(true)
 				if p.OnClose != nil {
 					p.OnClose()
 				}
-			}
+			})
 		}
 	})
 	return tag
@@ -152,13 +146,13 @@ func tagSize(s theme.Size, round bool) (height, padding, radius float32) {
 
 func tagColorsFor(tk *theme.Tokens, color TagColor, v TagVariant) tagColors {
 	solid, borderless, filled := v == TagSolid, v == TagBorderless, v == TagFilled
-	tinted := func(base, text, fillTertiary, fillQuaternary ui.Color) tagColors {
+	tinted := func(base, text, fillTertiary, fillQuaternary style.Color) tagColors {
 		out := tagColors{hasText: true, text: text, bg: fillTertiary, border: fillTertiary}
 		if filled {
 			out.border = fillQuaternary
 		}
 		if borderless {
-			out.bg = ui.Transparent
+			out.bg = style.Transparent
 		}
 		if solid {
 			out = tagColors{hasText: true, text: readableOn(base), bg: base, border: base}
@@ -167,7 +161,7 @@ func tagColorsFor(tk *theme.Tokens, color TagColor, v TagVariant) tagColors {
 	}
 
 	if strings.HasPrefix(string(color), "#") {
-		hex := ui.Hex(string(color))
+		hex := style.Hex(string(color))
 		switch {
 		case solid:
 			return tagColors{hasText: true, text: readableOn(hex), bg: hex, border: hex}
@@ -193,28 +187,28 @@ func tagColorsFor(tk *theme.Tokens, color TagColor, v TagVariant) tagColors {
 	return tagColors{}
 }
 
-func tagStatus(tk *theme.Tokens, color TagColor) ([3]ui.Color, bool) {
+func tagStatus(tk *theme.Tokens, color TagColor) ([3]style.Color, bool) {
 	switch color {
 	case TagError:
-		return [3]ui.Color{tk.Error, tk.ErrorFillTertiary, tk.ErrorFillQuaternary}, true
+		return [3]style.Color{tk.Error, tk.ErrorFillTertiary, tk.ErrorFillQuaternary}, true
 	case TagWarning:
-		return [3]ui.Color{tk.Warning, tk.WarningFillTertiary, tk.WarningFillQuaternary}, true
+		return [3]style.Color{tk.Warning, tk.WarningFillTertiary, tk.WarningFillQuaternary}, true
 	case TagSuccess:
-		return [3]ui.Color{tk.Success, tk.SuccessFillTertiary, tk.SuccessFillQuaternary}, true
+		return [3]style.Color{tk.Success, tk.SuccessFillTertiary, tk.SuccessFillQuaternary}, true
 	case TagInfo, TagProcessing:
-		return [3]ui.Color{tk.Info, tk.InfoFillTertiary, tk.InfoFillQuaternary}, true
+		return [3]style.Color{tk.Info, tk.InfoFillTertiary, tk.InfoFillQuaternary}, true
 	}
-	return [3]ui.Color{}, false
+	return [3]style.Color{}, false
 }
 
-func readableOn(bg ui.Color) ui.Color {
+func readableOn(bg style.Color) style.Color {
 	if oklabLightness(bg) > 0.62 {
-		return ui.RGB(0, 0, 0)
+		return style.RGB(0, 0, 0)
 	}
-	return ui.RGB(255, 255, 255)
+	return style.RGB(255, 255, 255)
 }
 
-func oklabLightness(c ui.Color) float64 {
+func oklabLightness(c style.Color) float64 {
 	lin := func(v uint8) float64 {
 		x := float64(v) / 255
 		if x <= 0.04045 {

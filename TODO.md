@@ -14,7 +14,8 @@ React-only props (`className`, `classNames`, `styles`, `ref`, `as`, controlled/`
 - [x] **P1** Built-in texts in `en` and `zh-Hans` through the `lobe` library catalog (`pkg/internal/l10n`); apps override with `lobe.<key>`. A `Texts` override is still missing where Lobe has `texts`.
 - [ ] **P2** `shadow` on the input family (Input, TextArea, InputNumber, InputOTP, Select, SearchBar, AutoComplete, HotkeyInput, Segmented).
 - [ ] **P2** `loading` on Button, ActionIcon, Switch and Select.
-- [ ] **mygo** `glass` (backdrop blur) on Block, ActionIcon, ActionIconGroup, Alert, Segmented and the image viewer's toolbar.
+- [x] Backdrop blur on Block, ActionIcon, ActionIconGroup, Alert, Segmented, the image viewer toolbar, Header and the Layout footer. Surfaces become opaque when Reduce Transparency is enabled.
+- [x] Use `AutoFocus` when Calendar or EditableText mounts a new focus target, with regression coverage for retained-view rebuilds.
 
 ## General
 
@@ -32,7 +33,7 @@ React-only props (`className`, `classNames`, `styles`, `ref`, `as`, controlled/`
 - [ ] **P3** `actionIconProps` passed to every icon.
 
 ### Block
-- [ ] **mygo** `glass`.
+- [x] `glass`.
 
 ### Text
 - [ ] **P2** `align`, numeric `weight`, `color`, `textTransform`, `noWrap`, `wordBreak`.
@@ -127,7 +128,8 @@ React-only props (`className`, `classNames`, `styles`, `ref`, `as`, controlled/`
 
 ### Segmented
 - [ ] **P2** Per-option icons and disabled options, `vertical`, `disabled`.
-- [ ] **P2** `shadow`; **mygo** `glass`.
+- [ ] **P2** `shadow`.
+- [x] `glass`.
 
 ### ToggleGroup
 - Complete.
@@ -175,7 +177,8 @@ React-only props (`className`, `classNames`, `styles`, `ref`, `as`, controlled/`
 - [ ] **P2** Images open in the Image viewer as a gallery (`enableImageGallery`); mygo draws them itself, with only `LoadImage` to hook.
 - [ ] **P2** Lists in the default variant use Lobe's "-" bullets; mygo draws its own markers.
 - [ ] **P2** Table cells at least 120 DIPs wide; `details` / `summary` blocks.
-- [ ] **mygo** Mermaid (planned through pele) and LaTeX: blocks show their source.
+- [x] Per-language code-fence rendering through `MarkdownProps.Code`, including streamed fences.
+- [ ] **P2** Mermaid (planned through pele) and LaTeX renderers. Blocks currently show their source.
 - [ ] **P3** `citations`, `allowHtml` component lists, `customRender`, remark/rehype plugins: mygo's parser takes no syntax plugins, only render hooks.
 
 ### Highlighter
@@ -202,7 +205,7 @@ React-only props (`className`, `classNames`, `styles`, `ref`, `as`, controlled/`
 - [ ] **P3** `inverseTheme` (light keys on a dark tooltip and the reverse).
 
 ### Image
-- [ ] **P2** Copy image to the clipboard from the viewer (mygo `WriteClipboardData` works natively and on the web).
+- [x] **P2** Copy the current bitmap or SVG to the clipboard as PNG from the viewer.
 - [ ] **P2** `maxWidth` / `maxHeight` / `minWidth` / `minHeight`; `defaultZoom` policy (`auto` / `actual` / `fit`) and `autoZoomThreshold`.
 - [ ] **P2** Slide-in switch between gallery images (fades and scales today), chrome that hides after 2 s idle, wheel past the zoom floor closing the viewer.
 - [ ] **P3** `toolbarAddon`, `maxScale`, flip horizontal / vertical, rubber-band past the pan edges.
@@ -235,7 +238,8 @@ Not started; see below.
 ### Alert
 - [ ] **P1** `action` slot (a button beside the message); `onClose` / `afterClose` callbacks (closing works through `Closed`).
 - [ ] **P2** `extra` expandable details (`extraDefaultExpand`, `extraIsolate`), `banner`.
-- [ ] **P3** `colorfulText`, `closeText`, `icon` override; **mygo** `glass`.
+- [ ] **P3** `colorfulText`, `closeText`, `icon` override.
+- [x] `glass`.
 
 ### Modal
 - [ ] **P1** `confirmLoading` / `loading`, custom `footer`, `closable: false`, `maskClosable: false`.
@@ -294,14 +298,14 @@ Not started; see below.
 
 ### Header, Layout
 - [ ] **P2** `Mobile` is the caller's: no breakpoint follows the window's width.
-- [ ] **P2** Layout scrolls its content in a region under the header, so the footer spans the content column, not the sidebar too, and nothing shows through the header (backdrop blur is blocked on mygo).
+- [x] Backdrop blur on Header and the Layout footer, with the footer still in the scrolling content column.
+- [ ] **P2** Extend Layout's scrolling content behind its fixed header.
 
 ### SideNav, DraggableSideNav, GuideCard
 - Complete.
 
 ## Blocked on mygo
 
-- Backdrop blur (`backdrop-filter`): `glass` everywhere, the viewer toolbar and floating footers. Today they fall back to a 60 % layout-color fill.
 - Drop shadow of a shape (`filter: drop-shadow`): the image viewer's control halo. The close button got a pill instead.
 - Save dialog on the web: `mygo.Dialog.Save` returns unsupported in the browser, so `Image` leaves downloads to `OnDownload`.
 - Screen color sampling: ColorPicker's eyedropper.

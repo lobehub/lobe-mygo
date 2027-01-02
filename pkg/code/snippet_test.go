@@ -4,23 +4,24 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
 func snippetTester(src string, p SnippetProps) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).AlignItems(ui.Start).Children(func() {
-			Snippet(c, src, p).Label("snippet")
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Align(s.Start)).Children(func() {
+			Snippet(src, p).Label("snippet")
 		})
 	}, 500, 200)
 }
 
 func TestSnippetShowsPrefixAndCopiesCode(t *testing.T) {
 	tt := snippetTester("  npm i @lobehub/ui\n", SnippetProps{Language: "sh", Prefix: "$"})
-	info, ok := tt.Access("snippet")
+	info, ok := tt.AccessNamed("snippet")
 	if !ok {
 		t.Fatal("no snippet")
 	}
@@ -34,7 +35,7 @@ func TestSnippetShowsPrefixAndCopiesCode(t *testing.T) {
 	if !ok {
 		t.Fatal("no Copy button")
 	}
-	tt.ClickAt(btn.Bounds.X+btn.Bounds.W/2, btn.Bounds.Y+btn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: btn.Bounds.X + btn.Bounds.W/2, Y: btn.Bounds.Y + btn.Bounds.H/2})
 	tt.Frame()
 	if got := tt.Clipboard(); got != "npm i @lobehub/ui" {
 		t.Errorf("clipboard %q", got)
@@ -45,7 +46,7 @@ func TestSnippetVariantsAndNoCopy(t *testing.T) {
 	tk := theme.Light()
 	for _, k := range []struct {
 		v          Variant
-		fill, edge ui.Color
+		fill, edge s.Color
 	}{
 		{Filled, testkit.Over(tk.BgLayout, tk.FillTertiary), testkit.Over(tk.BgLayout, tk.FillTertiary)},
 		{Outlined, tk.BgLayout, testkit.Over(tk.BgLayout, tk.BorderSecondary)},
@@ -55,7 +56,7 @@ func TestSnippetVariantsAndNoCopy(t *testing.T) {
 		if _, ok := tt.AccessByRole(ui.RoleButton, "Copy"); ok {
 			t.Error("Copy button with NoCopy")
 		}
-		b, _ := tt.Access("snippet")
+		b, _ := tt.AccessNamed("snippet")
 		r := b.Bounds
 		if got := testkit.PixelAt(tt, 500, r.X+r.W-3, r.Y+r.H/2); !testkit.Near(got, k.fill) {
 			t.Errorf("variant %d fill %+v, want %+v", k.v, got, k.fill)
@@ -67,13 +68,13 @@ func TestSnippetVariantsAndNoCopy(t *testing.T) {
 }
 
 func TestSnippetStaysOneLine(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Width(240).AlignItems(ui.Start).Children(func() {
-			Snippet(c, strings.Repeat("echo hi && ", 20), SnippetProps{Language: "sh"}).Label("snippet")
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(s.Padding(20), s.Width(240), s.Align(s.Start)).Children(func() {
+			Snippet(strings.Repeat("echo hi && ", 20), SnippetProps{Language: "sh"}).Label("snippet")
 		})
 	}, 500, 200)
-	b, _ := tt.Access("snippet")
+	b, _ := tt.AccessNamed("snippet")
 	if b.Bounds.H != 38 || b.Bounds.W > 200 {
 		t.Errorf("bounds %+v, want one 38-high line within its 200-wide parent", b.Bounds)
 	}

@@ -3,6 +3,7 @@ package display
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -26,32 +27,33 @@ type SkeletonProps struct {
 }
 
 // Skeleton holds the place of content that is loading.
-func Skeleton(c *ui.Context, p SkeletonProps) ui.Element {
-	tk := theme.TokensOf(c)
-	e := ui.Box(c).Background(tk.FillContent).Radius(tk.BorderRadius).Shrink(0).Unselectable()
+func Skeleton(p SkeletonProps) ui.Element {
+	tk := theme.TokensOf()
+	e := ui.Box().Style(s.Background(tk.FillContent), s.Radius(tk.BorderRadius), s.NoShrink(true)).Unselectable()
 	if p.Width > 0 {
-		e.Width(p.Width)
+		e.Style(s.Width(p.Width))
 	} else {
-		e.FillWidth()
+		e.Style(s.Width(s.Fill))
 	}
 	h := p.Height
 	if h == 0 {
 		h = tk.FontSize
 	}
-	e.Height(h)
+	e.Style(s.Height(h))
 	if p.Circle {
-		e.Radius(h / 2)
+		e.Style(s.Radius(h / 2))
 	}
 	switch p.Animation {
 	case SkeletonFade:
-		e.Opacity(1 - 0.5*e.Loop("fade", 1600*time.Millisecond, ui.Bounce(ui.EaseInOut)))
+		pulse := ui.Loop(1600*time.Millisecond, ui.Bounce(ui.EaseInOut))
+		e.Style(ui.LiveOpacity(func() float32 { return 1 - 0.5*pulse.Get() }))
 	case SkeletonSweep:
-		e.Clip().Children(func() {
-			at := e.Loop("sweep", 1400*time.Millisecond, motion.CSSEase)
-			ui.Box(c).Absolute().Fill().TranslatePercent(200*at-100, 0).
-				LinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
-					{Color: ui.Transparent, At: 0}, {Color: tk.Fill, At: 0.5}, {Color: ui.Transparent, At: 1},
-				}})
+		e.Style(s.Overflow(s.Clip)).Children(func() {
+			at := ui.Loop(1400*time.Millisecond, motion.CSSEase)
+			ui.Box().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), ui.GradientFill(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+				{Color: s.Transparent, At: 0}, {Color: tk.Fill, At: 0.5}, {Color: s.Transparent, At: 1},
+			}})).Style(s.Dynamic(func() s.Attr { return s.TranslatePercent(200*at.Get()-100, 0) }))
+
 		})
 	}
 	return e
@@ -67,25 +69,25 @@ type SkeletonTextProps struct {
 }
 
 // SkeletonText holds the place of a paragraph that is loading: lines as tall as its text.
-func SkeletonText(c *ui.Context, p SkeletonTextProps) ui.Element {
-	tk := theme.TokensOf(c)
+func SkeletonText(p SkeletonTextProps) ui.Element {
+	tk := theme.TokensOf()
 	font := p.FontSize
 	if font == 0 {
 		font = tk.FontSize
 	}
 	rows := max(p.Rows, 1)
 	margin := float32(int(font*0.15 + 0.5))
-	col := ui.Column(c).FillWidth()
+	col := ui.Column().Style(s.Width(s.Fill))
 	col.Children(func() {
 		for i := range rows {
-			line := ui.Column(c.Key(i)).PaddingY(margin)
+			line := ui.Column().Key(i).Style(s.Padding(margin, 0, margin, 0))
 			if rows > 1 && i == rows-1 {
-				line.WidthPercent(66)
+				line.Style(s.Width(s.Percent(66)))
 			} else {
-				line.FillWidth()
+				line.Style(s.Width(s.Fill))
 			}
 			line.Children(func() {
-				Skeleton(c, SkeletonProps{Height: float32(int(font*1.3 + 0.5)), Animation: p.Animation})
+				Skeleton(SkeletonProps{Height: float32(int(font*1.3 + 0.5)), Animation: p.Animation})
 			})
 		}
 	})
@@ -93,13 +95,13 @@ func SkeletonText(c *ui.Context, p SkeletonTextProps) ui.Element {
 }
 
 // SkeletonAvatar holds the place of an Avatar: 40 DIPs when Size is zero.
-func SkeletonAvatar(c *ui.Context, size float32, shape AvatarShape, a SkeletonAnimation) ui.Element {
+func SkeletonAvatar(size float32, shape AvatarShape, a SkeletonAnimation) ui.Element {
 	if size == 0 {
 		size = 40
 	}
-	e := Skeleton(c, SkeletonProps{Width: size, Height: size, Circle: shape == AvatarCircle, Animation: a})
+	e := Skeleton(SkeletonProps{Width: size, Height: size, Circle: shape == AvatarCircle, Animation: a})
 	if shape == AvatarSquare {
-		e.Radius(max(size/6, 2))
+		e.Style(s.Radius(max(size/6, 2)))
 	}
 	return e
 }

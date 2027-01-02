@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/internal/testkit"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
@@ -19,11 +20,11 @@ func Greet() string {
 }
 `
 
-func spanColor(t *testing.T, spans []ui.Span, text string) ui.Span {
+func spanStyle(t *testing.T, spans []ui.Span, text string) style.Resolved {
 	t.Helper()
 	for _, s := range spans {
 		if s.Text == text {
-			return s
+			return style.Resolve(s.Style)
 		}
 	}
 	var all []string
@@ -31,26 +32,26 @@ func spanColor(t *testing.T, spans []ui.Span, text string) ui.Span {
 		all = append(all, s.Text)
 	}
 	t.Fatalf("no span %q in %q", text, all)
-	return ui.Span{}
+	return style.Resolve()
 }
 
 func TestHighlightSpansUseLobeColors(t *testing.T) {
 	tk := theme.Light()
 	ct := Theme(tk)
 	spans := Spans(ct, "go", strings.TrimSpace(goCode))
-	if s := spanColor(t, spans, "func"); s.Color != tk.Info {
-		t.Errorf("keyword %+v, want info %+v", s.Color, tk.Info)
+	if s := spanStyle(t, spans, "func"); s.TextColor() != tk.Info {
+		t.Errorf("keyword %+v, want info %+v", s.TextColor(), tk.Info)
 	}
-	if s := spanColor(t, spans, `"hi"`); s.Color != tk.Success {
-		t.Errorf("string %+v, want success %+v", s.Color, tk.Success)
+	if s := spanStyle(t, spans, `"hi"`); s.TextColor() != tk.Success {
+		t.Errorf("string %+v, want success %+v", s.TextColor(), tk.Success)
 	}
-	if s := spanColor(t, spans, "Greet"); s.Color != tk.Geekblue {
-		t.Errorf("function %+v, want geekblue %+v", s.Color, tk.Geekblue)
+	if s := spanStyle(t, spans, "Greet"); s.TextColor() != tk.Geekblue {
+		t.Errorf("function %+v, want geekblue %+v", s.TextColor(), tk.Geekblue)
 	}
-	if s := spanColor(t, spans, "string"); s.Color != tk.Warning {
-		t.Errorf("type %+v, want warning %+v", s.Color, tk.Warning)
+	if s := spanStyle(t, spans, "string"); s.TextColor() != tk.Warning {
+		t.Errorf("type %+v, want warning %+v", s.TextColor(), tk.Warning)
 	}
-	if s := spanColor(t, spans, "// Greet says hello."); s.Color != tk.TextQuaternary || !s.Italic {
+	if s := spanStyle(t, spans, "// Greet says hello."); s.TextColor() != tk.TextQuaternary || !s.Italic() {
 		t.Errorf("comment %+v, want italic quaternary", s)
 	}
 	var b strings.Builder
@@ -68,8 +69,8 @@ func TestHighlightSpansPlainForUnknownLanguage(t *testing.T) {
 	if len(spans) != 3 || spans[0].Text != "a" || spans[1].Text != "\n" || spans[2].Text != "b" {
 		t.Fatalf("spans %+v", spans)
 	}
-	if spans[0].Color != tk.Text {
-		t.Errorf("plain text %+v, want %+v", spans[0].Color, tk.Text)
+	if got := style.Resolve(spans[0].Style).TextColor(); got != tk.Text {
+		t.Errorf("plain text %+v, want %+v", got, tk.Text)
 	}
 }
 
@@ -82,17 +83,17 @@ func TestLanguageName(t *testing.T) {
 }
 
 func highlighterTester(code string, p HighlighterProps) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Children(func() {
-			Highlighter(c, code, p).Label("code")
+	return ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(style.Padding(20)).Children(func() {
+			Highlighter(code, p).Label("code")
 		})
 	}, 500, 400)
 }
 
 func codeBounds(t *testing.T, tt *ui.Tester) ui.Rect {
 	t.Helper()
-	info, ok := tt.Access("code")
+	info, ok := tt.AccessNamed("code")
 	if !ok {
 		t.Fatal("no highlighter")
 	}
@@ -102,14 +103,14 @@ func codeBounds(t *testing.T, tt *ui.Tester) ui.Rect {
 func TestHighlighterCopiesTrimmedCode(t *testing.T) {
 	tt := highlighterTester(goCode, HighlighterProps{Language: "go"})
 	b := codeBounds(t, tt)
-	tt.Move(b.X+b.W/2, b.Y+b.H/2)
+	tt.MoveTo(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
 	info, ok := tt.AccessByRole(ui.RoleButton, "Copy")
 	if !ok {
 		t.Fatal("no Copy button")
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
 	if got := tt.Clipboard(); got != strings.TrimSpace(goCode) {
 		t.Errorf("clipboard %q", got)
@@ -129,7 +130,7 @@ func TestHighlighterChromeShowsOnHover(t *testing.T) {
 	if !tt.HasText("Go") {
 		t.Errorf("texts %q, want the language tag", tt.Texts())
 	}
-	tt.Move(b.X+b.W/2, b.Y+b.H/2)
+	tt.MoveTo(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
 	if got := testkit.Ink(tt, 500, cb, bg); testkit.Near(got, bg) {
@@ -151,8 +152,8 @@ func TestHighlighterVariants(t *testing.T) {
 	tk := theme.Light()
 	cases := []struct {
 		v    Variant
-		fill ui.Color
-		edge ui.Color
+		fill style.Color
+		edge style.Color
 	}{
 		{Filled, testkit.Over(tk.BgLayout, tk.FillQuaternary), testkit.Over(tk.BgLayout, tk.FillQuaternary)},
 		{Outlined, tk.BgLayout, testkit.Over(tk.BgLayout, tk.BorderSecondary)},
@@ -209,7 +210,7 @@ func TestHighlighterFullFeaturedCollapses(t *testing.T) {
 	if !ok {
 		t.Error("no Copy button in the header")
 	}
-	if title, ok := tt.Access("main.go"); !ok {
+	if title, ok := tt.AccessNamed("main.go"); !ok {
 		t.Error("no title trigger")
 	} else if mid := func(r ui.Rect) float32 { return r.Y + r.H/2 }; mid(title.Bounds) < mid(copyBtn.Bounds)-2 || mid(title.Bounds) > mid(copyBtn.Bounds)+2 {
 		t.Errorf("title at %+v, copy at %+v: want one header row", title.Bounds, copyBtn.Bounds)
@@ -219,7 +220,7 @@ func TestHighlighterFullFeaturedCollapses(t *testing.T) {
 	if !ok {
 		t.Fatal("no Collapse toggle")
 	}
-	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
 	tt.Advance(time.Second)
 	tt.Frame()
 	closed := codeBounds(t, tt).H
@@ -250,12 +251,12 @@ func TestHighlighterFullFeaturedNoCopy(t *testing.T) {
 }
 
 func TestCodeBlocksNameTheirLanguage(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme.Apply(c)
-		ui.Column(c).Padding(20).Gap(8).Children(func() {
-			Highlighter(c.Key(1), "x := 1", HighlighterProps{Language: "go"})
-			Highlighter(c.Key(2), "x", HighlighterProps{})
-			Snippet(c.Key(3), "ls", SnippetProps{Language: "sh"})
+	tt := ui.NewTester(func() {
+		theme.Apply()
+		ui.Column().Style(style.Padding(20), style.Gap(8)).Children(func() {
+			Highlighter("x := 1", HighlighterProps{Language: "go"}).Key("go")
+			Highlighter("x", HighlighterProps{}).Key("plain")
+			Snippet("ls", SnippetProps{Language: "sh"}).Key("shell")
 		})
 	}, 500, 400)
 	for _, name := range []string{"Code, Go", "Code", "Code, Shell"} {
@@ -276,7 +277,7 @@ func TestCodeFontSize(t *testing.T) {
 	}
 	wide := func(p SnippetProps) float32 {
 		tt := snippetTester("echo hello world", p)
-		b, _ := tt.Access("snippet")
+		b, _ := tt.AccessNamed("snippet")
 		return b.Bounds.W
 	}
 	if a, b := wide(SnippetProps{}), wide(SnippetProps{FontSize: 24}); b < a+40 {

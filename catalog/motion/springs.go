@@ -1,18 +1,18 @@
 package motion
 
 import (
-	"github.com/lobehub/lobe-mygo/pkg/action"
-	"github.com/lobehub/lobe-mygo/pkg/theme"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/motion"
+	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-var played bool
-
-func Springs(c *ui.Context) {
-	tk := theme.TokensOf(c)
+func Springs() {
+	played := ui.NewSignal(false)
+	tk := theme.TokensOf()
 	springs := []struct {
 		name string
 		anim ui.Animation
@@ -22,23 +22,25 @@ func Springs(c *ui.Context) {
 		{"Bouncy", motion.Bouncy(600 * time.Millisecond)},
 		{"SwitchThumb", motion.SwitchThumb},
 	}
-	ui.Column(c).Gap(10).Width(420).Children(func() {
+	ui.Column().Style(style.Gap(10), style.Width(420)).Children(func() {
 		for _, s := range springs {
-			ui.Row(c.Key(s.name)).Gap(12).Children(func() {
-				ui.Text(c, s.name).Width(90).FontSize(tk.FontSizeSM).TextColor(tk.TextSecondary)
-				track := ui.Box(c).Grow(1).Height(20).Radius(10).Background(tk.FillTertiary)
+			ui.Row().Key(s.name).Style(style.Gap(12)).Children(func() {
+				ui.Text(s.name).Style(style.Width(90), style.FontSize(tk.FontSizeSM), style.TextColor(tk.TextSecondary))
+				track := ui.Box().Style(style.Grow(1), style.Height(20), style.Radius(10), style.Background(tk.FillTertiary))
 				track.Children(func() {
-					dot := ui.Box(c).Size(20, 20).Radius(10).Background(tk.Primary)
-					target := float32(0)
-					if played {
-						target = 290
-					}
-					dot.Translate(dot.AnimateTo("x", target, s.anim), 0)
+					dot := ui.Box().Style(style.Width(20), style.Height(20), style.Radius(10), style.Background(tk.Primary))
+					x := ui.AnimateTo(func() float32 {
+						if played.Get() {
+							return 290
+						}
+						return 0
+					}, s.anim)
+					dot.Style(style.X(x.Get))
 				})
 			})
 		}
 	})
-	if action.Button(c, "Play", action.ButtonProps{Variant: action.Primary}).Clicked() {
-		played = !played
-	}
+	action.Button("Play", action.ButtonProps{Variant: action.Primary}).OnClick(func() {
+		played.Set(!played.Peek())
+	})
 }

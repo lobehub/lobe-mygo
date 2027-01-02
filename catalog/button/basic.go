@@ -1,23 +1,21 @@
 package button
 
 import (
-	"fmt"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/action"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
-
-	"github.com/egoist/mygo/ui"
 )
 
-var saved int
-
-func Basic(c *ui.Context) {
-	ui.Row(c).Gap(8).Children(func() {
-		if action.Button(c, "Reset", action.ButtonProps{}).Clicked() {
-			saved = 0
-		}
-		if action.Button(c, "Save", action.ButtonProps{Variant: action.Primary}).Clicked() {
-			saved++
-		}
+func Basic() {
+	saved := ui.NewSignal(0)
+	ui.Row().Style(s.Gap(8)).Children(func() {
+		action.Button("Reset", action.ButtonProps{}).OnClick(func() {
+			saved.Set(0)
+		})
+		action.Button("Save", action.ButtonProps{Variant: action.Primary}).OnClick(func() {
+			saved.Set(saved.Peek() + 1)
+		})
 	})
-	ui.Text(c, fmt.Sprintf("Saved %d times", saved)).TextColor(theme.TokensOf(c).TextSecondary)
+	ui.Textf("Saved %d times", saved).Style(s.TextColor(theme.TokensOf().TextSecondary))
 }

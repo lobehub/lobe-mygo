@@ -1,19 +1,20 @@
 package divider
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/layout"
 	"github.com/lobehub/lobe-mygo/pkg/theme"
 )
 
-func Vertical(c *ui.Context) {
-	tk := theme.TokensOf(c)
-	ui.Row(c).Gap(10).Children(func() {
+func Vertical() {
+	tk := theme.TokensOf()
+	ui.Row().Style(s.Gap(10)).Children(func() {
 		for i, label := range []string{"Edit", "View", "Help"} {
 			if i > 0 {
-				layout.Divider(c.Key(i), layout.DividerProps{Vertical: true})
+				layout.Divider(layout.DividerProps{Vertical: true}).Key(i)
 			}
-			ui.Text(c.Key(label), label).TextColor(tk.TextSecondary)
+			ui.Text(label).Key(label).Style(s.TextColor(tk.TextSecondary))
 		}
 	})
 }
